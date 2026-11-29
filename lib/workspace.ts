@@ -1,0 +1,40 @@
+import { z } from "zod";
+import { workspaceFileSchema } from "./chat";
+export type WorkspaceFile = z.infer<typeof workspaceFileSchema>;
+export const workspaceSchema = z.array(workspaceFileSchema).max(4).refine(files => new Set(files.map(file => file.path)).size === files.length);
+
+export function previewDocument(files: WorkspaceFile[]) {
+  const source = files.find(file => file.path.endsWith(".html"))?.content;
+  if (!source) return "<!doctype html><html><body style='font:14px system-ui;color:#606774;padding:24px'>Add or apply an HTML file to preview it here.</body></html>";
+  const doc = new DOMParser().parseFromString(source, "text/html");
+  doc.querySelectorAll("script,iframe,object,embed,form,base,meta,link").forEach(node => node.remove());
+  doc.querySelectorAll("*").forEach(node => {
+    for (const attribute of [...node.attributes]) {
+      if (/^on/i.test(attribute.name) || ["href", "srcdoc", "action", "formaction", "target"].includes(attribute.name)) node.removeAttribute(attribute.name);
+    }
+  });
+  const csp = doc.createElement("meta"); csp.httpEquiv = "Content-Security-Policy";
+  csp.content = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; base-uri 'none'; form-action 'none'";
+  doc.head.prepend(csp);
+  const style = doc.createElement("style"); style.textContent = files.filter(file => file.path.endsWith(".css")).map(file => file.content).join("\n"); doc.head.append(style);
+  return "<!doctype html>" + doc.documentElement.outerHTML;
+}
+
+// JavaScript executes only after the user clicks Run, inside a worker in an
+// opaque-origin sandboxed iframe. No model-generated code runs in the app realm.
+export function runJavaScript(code: string, report: (line: string, error: boolean) => void): () => void {
+  const frame = document.createElement("iframe"); frame.hidden = true; frame.sandbox.add("allow-scripts");
+  const token = crypto.randomUUID(); let ended = false;
+  const workerSource = `const print=(...args)=>postMessage({text:args.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch{return String(x)}}).join(' ').slice(0,4000)});console.log=console.info=console.warn=print;console.error=(...args)=>postMessage({text:args.map(String).join(' ').slice(0,4000),error:true});\ntry {\n${code}\n;postMessage({done:true});\n} catch(error) {postMessage({text:String(error),error:true});postMessage({done:true,failed:true})}`;
+  const encoded = JSON.stringify(workerSource).replace(/</g, "\\u003c");
+  frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'"><script>const w=new Worker(URL.createObjectURL(new Blob([${encoded}],{type:'text/javascript'})));let lines=0;w.onmessage=e=>{if(lines++<100||e.data.done)parent.postMessage({token:${JSON.stringify(token)},...e.data},'*');if(e.data.done)w.terminate()};w.onerror=e=>{parent.postMessage({token:${JSON.stringify(token)},text:e.message,error:true,done:true,failed:true},'*');w.terminate()};</script>`;
+  const cleanup = () => { if (ended) return; ended = true; clearTimeout(timer); window.removeEventListener("message", receive); frame.remove(); };
+  const receive = (event: MessageEvent) => {
+    if (event.source !== frame.contentWindow || event.data?.token !== token) return;
+    if (event.data.text) report(String(event.data.text).slice(0, 4000), !!event.data.error);
+    if (event.data.done) { report(event.data.failed ? "Run failed." : "Run finished.", !!event.data.failed); cleanup(); }
+  };
+  const timer = window.setTimeout(() => { report("Stopped after 2 seconds (browser execution limit).", true); cleanup(); }, 2000);
+  window.addEventListener("message", receive); document.body.append(frame);
+  return cleanup;
+}

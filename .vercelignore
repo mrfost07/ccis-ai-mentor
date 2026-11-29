@@ -1,0 +1,11 @@
+.git/
+.env*
+!.env.example
+node_modules/
+.next/
+tests/
+test-results/
+preview/
+kaggle/
+scripts/
+*.tsbuildinfo
