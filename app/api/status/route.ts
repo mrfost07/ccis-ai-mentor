@@ -1,7 +1,10 @@
 import { hasAccess, inferenceConfig, inferenceHeaders } from "@/lib/server";
+import { requireVisitor } from "@/lib/turnstile";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export async function GET(request: Request) {
+  const visitorError = requireVisitor(request);
+  if (visitorError) return visitorError;
   if (!hasAccess(request)) return Response.json({ state: "locked", message: "Enter the demo access code." }, { headers: { "Cache-Control": "no-store" } });
   try {
     const config = inferenceConfig();

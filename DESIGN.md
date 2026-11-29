@@ -7,3 +7,9 @@ Do not wrap the screens in a second navigation bar, a full-width status strip, o
 Preserve keyboard behavior and reduced-motion support. Add focus trapping to the mobile history drawer. Empty, connecting, streaming, stopped, unavailable, and retry states must be explicit. Long code scrolls horizontally inside its block, without overflowing the page. Context usage is shown only when returned by the backend; estimates are identified.
 
 Use **AI Mentor** for the assistant's display name, without quantization or model identifiers in the screen. The official CodeHub double-C mark is the sidebar identity, assistant avatar, and favicon, copied from the existing platform assets. The Thinking switch lives inside the composer action row; do not restore a separate Brief approach control.
+
+The first-visit Turnstile screen uses the same neutral surfaces, theme and CodeHub
+mark. Keep it quiet and focused: a short explanation, the Managed Cloudflare widget,
+clear loading/retry states and privacy link. Verification covers both routes and
+reuses an eight-hour HttpOnly cookie. Never replace real verification with a timed
+animation or expose server secrets in the browser.

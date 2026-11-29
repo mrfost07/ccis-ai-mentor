@@ -6,6 +6,7 @@ import { AIChat } from "@/components/ui/ai-chat";
 import { Answer } from "./answer";
 import { SSEParser, splitApproach } from "@/lib/chat";
 import { ScreenActions, SidebarNavigation } from "./navigation";
+import { requestVisitorCheck } from "@/lib/visitor-client";
 
 const storedMessage = z.object({ id: z.string(), role: z.enum(["user", "assistant"]), raw: z.string().max(100_000), at: z.string().datetime(), state: z.enum(["complete", "streaming", "stopped", "error"]), error: z.string().optional() });
 const storedChat = z.object({ id: z.string(), title: z.string().max(200), updatedAt: z.string().datetime(), pinned: z.boolean().optional(), messages: z.array(storedMessage).max(300) });
@@ -38,7 +39,7 @@ export function MentorChat() {
     setConnection(previous => ({ ...previous, state: "checking", message: "Checking model connection…" }));
     try {
       const response = await fetch("/api/status", { cache: "no-store", signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { requestVisitorCheck(await response.json().catch(() => ({}))); throw new Error(); }
       const data = await response.json();
       if (!["ready", "offline", "locked"].includes(data.state)) throw new Error();
       setConnection(data);
@@ -98,6 +99,7 @@ export function MentorChat() {
       const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: messages.slice(-31), approach }), signal: controller.signal });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
+        requestVisitorCheck(body);
         if (response.status === 401) setConnection({ state: "locked", message: "Enter the demo access code." });
         throw new Error(body.error || "The model could not respond. Try reconnecting.");
       }
@@ -157,7 +159,7 @@ export function MentorChat() {
     event.preventDefault(); setUnlocking(true); setNotice("");
     try {
       const response = await fetch("/api/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
-      if (!response.ok) throw new Error((await response.json()).error);
+      if (!response.ok) { const body = await response.json(); requestVisitorCheck(body); throw new Error(body.error); }
       setCode(""); await checkConnection();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not unlock the demo."); }
     finally { setUnlocking(false); }

@@ -104,6 +104,41 @@ platform blocks it, use a supported inference host instead of bypassing restrict
 
 ## Chat
 
+### First-visit verification
+
+Cloudflare Turnstile checks visitors before either Chat or Coding Agent opens.
+The server validates the token through Cloudflare Siteverify, including its
+hostname and `visitor-entry` action. Chat, status and demo-access APIs also require
+the signed visitor cookie, so hiding the challenge in the browser does not bypass it.
+
+Configure these Vercel **Production** variables, then redeploy:
+
+| Name | Value |
+| --- | --- |
+| `TURNSTILE_SITE_KEY` | Public site key from a Managed Turnstile widget |
+| `TURNSTILE_SECRET_KEY` | Matching Cloudflare secret; save as a hidden Secret |
+| `TURNSTILE_SESSION_SECRET` | Separate random 32+ character signing secret; save as a hidden Secret |
+
+Allow `ccis-ai-mentor.vercel.app` in the widget's hostname settings. Add another
+hostname only when you intend to run this widget there. The site key is delivered
+through `/api/verification`; it needs no `NEXT_PUBLIC_` variable. Secret keys never
+leave the server. Production rejects Cloudflare's dummy testing credentials.
+
+Verified browsers receive a host-only, Secure, HttpOnly, SameSite=Strict cookie
+valid for eight hours. Refreshing and changing screens reuse it. An expired
+session reopens the check while preserving the mounted workspace and drafts.
+Missing widget configuration, invalid tokens and Cloudflare outages cannot grant
+access when Turnstile is enabled. The placeholder secret must be replaced before
+deployment. Vercel Production fails closed even if widget keys are removed.
+Local development intentionally disables the gate only when both
+site and secret keys are absent. For automated UI checks use mocked widget and
+verification responses; server tests separately verify token and cookie rejection.
+
+Turnstile adds bot resistance; existing rate limits and resource bounds still
+apply. It does not provide user accounts or a distributed usage quota.
+
+See [Cloudflare server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/).
+
 - The interface displays **AI Mentor**, uses the official CodeHub C mark, and
   defaults to dark mode. The sun/moon button switches themes and remembers the choice.
 - Streams model output, supports Stop, retry, Markdown and code copying.

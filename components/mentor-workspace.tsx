@@ -1,4 +1,5 @@
 "use client";
+import { requestVisitorCheck } from "@/lib/visitor-client";
 import { DownloadSimple, FloppyDisk, Play, UploadSimple } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CodingAgent, type WorkTab } from "./ui/coding-agent";
@@ -45,6 +46,7 @@ export function MentorWorkspace() {
     setSnapshots([{ id: crypto.randomUUID(), label: "Workspace opened", at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), files: restored, changes: [] }]);
     setLoaded(true);
     fetch("/api/status", { signal: AbortSignal.timeout(8000) }).then(response => response.json()).then(data => {
+      requestVisitorCheck(data);
       setOnline(data.state === "ready");
       if (data.state === "locked") setNotice("Open Chat and enter the demo access code, then return here.");
     }).catch(() => setOnline(false));
@@ -94,7 +96,11 @@ export function MentorWorkspace() {
     try {
       const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
         body: JSON.stringify({ messages: messages.slice(-9), workspace: files, mode: message.mode, approach: false }) });
-      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "The model could not respond.");
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        requestVisitorCheck(body);
+        throw new Error(body.error || "The model could not respond.");
+      }
       if (!response.body) throw new Error("No response stream.");
       const parser = new SSEParser(event => {
         if (event.data === "[DONE]") { finished = true; return; }

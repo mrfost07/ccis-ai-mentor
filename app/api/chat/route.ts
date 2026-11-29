@@ -1,10 +1,13 @@
 import { chatSchema, MAX_OUTPUT, proposalFormat } from "@/lib/chat";
 import { allowRequest, DemoError, hasAccess, inferenceConfig, inferenceHeaders, prepareMessages, sameOrigin } from "@/lib/server";
+import { requireVisitor } from "@/lib/turnstile";
 export const runtime = "nodejs";
 export const maxDuration = 180;
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid request origin." }, { status: 403 });
+  const visitorError = requireVisitor(request);
+  if (visitorError) return visitorError;
   if (!hasAccess(request)) return Response.json({ error: "Enter the demo access code to continue." }, { status: 401 });
   if (!allowRequest(request)) return Response.json({ error: "Please wait a minute before sending more messages." }, { status: 429, headers: { "Retry-After": "60" } });
   if (Number(request.headers.get("content-length")) > 200_000) return Response.json({ error: "Message is too large." }, { status: 413 });

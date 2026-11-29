@@ -1,7 +1,10 @@
 import { allowRequest, equalSecret, issueAccessCookie, sameOrigin } from "@/lib/server";
+import { requireVisitor } from "@/lib/turnstile";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid request origin." }, { status: 403 });
+  const visitorError = requireVisitor(request);
+  if (visitorError) return visitorError;
   if (!allowRequest(request, "access", 5)) return Response.json({ error: "Too many attempts. Wait a minute." }, { status: 429 });
   const expected = process.env.DEMO_ACCESS_CODE;
   if (!expected) return Response.json({ ok: true });
