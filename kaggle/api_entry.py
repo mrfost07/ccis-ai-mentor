@@ -85,14 +85,14 @@ try:
         if not _answer.strip(): raise RuntimeError("The local inference test returned no text.")
     print("Local inference and API authentication passed. Opening the HTTPS tunnel…", flush=True)
     # v3 endpoints use url/upstream, not v2 bind_tls/schemes/inspect options.
-    # "https://" selects the account's assigned, stable HTTPS dev domain.
+    # Require the exact account-owned domain saved in this notebook.
     _api_tunnel = ngrok.connect(
         upstream={"url": _api_base},
-        url="https://",
+        url=PUBLIC_BASE_URL,
         bindings=["public"],
         pyngrok_config=_ngrok_config,
     )
-    _public_url = _api_tunnel.public_url
+    _public_url = check_public_url(PUBLIC_BASE_URL, _api_tunnel.public_url)
     if urlsplit(_public_url).scheme != "https":
         raise RuntimeError("An HTTPS tunnel is required.")
     with requests.get(_public_url + "/health", headers={**_api_headers,"ngrok-skip-browser-warning":"1"}, timeout=20) as _response:
@@ -100,6 +100,7 @@ try:
         if _response.json().get("status") != "ok": raise RuntimeError("The public tunnel did not reach the model.")
     print("\nAPI ready. In the Vercel project's Environment Variables, set:")
     print("INFERENCE_BASE_URL=" + _public_url)
+    print("Fixed domain verified. Keep this same URL in Vercel when restarting the notebook.")
     print("INFERENCE_MODEL_LABEL=" + QUANT)
     print("INFERENCE_API_KEY = the same value you saved as CCIS_INFERENCE_KEY in Kaggle Secrets.")
     print("The API key is intentionally not printed. Redeploy Vercel after changing environment variables.")

@@ -2,17 +2,21 @@
 from pathlib import Path
 import ast, json
 root = Path(__file__).resolve().parents[1]
-source = "\n\n".join((root/"kaggle"/name).read_text(encoding="utf-8") for name in ["credentials.py", "runtime_setup.py", "api_entry.py"])
+source = "\n\n".join((root/"kaggle"/name).read_text(encoding="utf-8") for name in ["domain_config.py", "credentials.py", "runtime_setup.py", "api_entry.py"])
 ast.parse(source)
 (root/"kaggle/KAGGLE_API_CELL.py").write_text(source,encoding="utf-8")
 intro = """# CCIS Mentor: Kaggle API for Vercel
 1. Enable **GPU T4 x2** and **Internet**.
 2. Add your saved **Q5_K_M** model variation under **Input**.
-3. In **Add-ons > Secrets**, add and enable **NGROK_AUTHTOKEN** (from ngrok)
+3. Open **ngrok Dashboard > Domains**. Set `PUBLIC_BASE_URL` at the top of the
+   code cell to `https://` followed by your exact assigned domain, then save the notebook.
+   This public domain is configuration, not a secret. Automatic URL selection is disabled.
+4. In **Add-ons > Secrets**, add and enable **NGROK_AUTHTOKEN** (from ngrok)
    and **CCIS_INFERENCE_KEY** (your own random 32+ character API key).
-4. Run the code cell, then copy the printed URL into Vercel's
+5. Run the code cell, then copy the verified fixed URL into Vercel's
    **INFERENCE_BASE_URL** and use the same shared key for **INFERENCE_API_KEY**.
-5. Redeploy Vercel, open the site, and click **Reconnect**.
+6. Redeploy Vercel after setting the URL/key once, open the site, and click **Reconnect**.
+   Later notebook restarts reuse that same domain and key.
 
 This is a session-based demo. It does not bypass Kaggle timeouts or GPU quotas.
 No model training runs here. The API key is never printed or saved in outputs.

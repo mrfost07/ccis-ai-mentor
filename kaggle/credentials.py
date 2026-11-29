@@ -4,6 +4,7 @@ import sys, subprocess
 from kaggle_secrets import UserSecretsClient
 
 QUANT = "Q5_K_M"  # Change to Q4_K_M only if you also update INFERENCE_MODEL_LABEL in Vercel.
+PUBLIC_BASE_URL = normalize_public_url(PUBLIC_BASE_URL)
 try:
     _secrets = UserSecretsClient()
     _ccis_api_key = _secrets.get_secret("CCIS_INFERENCE_KEY").strip()

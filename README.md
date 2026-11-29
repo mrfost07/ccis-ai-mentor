@@ -41,8 +41,13 @@ as offline. It does not substitute fabricated replies.
      Save that same value in a password manager; you will also use it in Vercel.
 5. Import [kaggle/CCIS_Mentor_API.ipynb](kaggle/CCIS_Mentor_API.ipynb), or copy all
    of [kaggle/KAGGLE_API_CELL.py](kaggle/KAGGLE_API_CELL.py) into one code cell.
+   `PUBLIC_BASE_URL` is pinned to the domain you supplied from
+   [ngrok Dashboard → Domains](https://dashboard.ngrok.com/domains):
+   `https://7420-34-85-203-239.ngrok-free.app`. Save this setting in your notebook.
+   When using another ngrok account, replace it with that account's assigned domain.
 6. Run the cell. It finds the Input GGUF, installs the native CUDA runtime,
    verifies local inference and API authentication, and opens an HTTPS tunnel.
+   It requests the exact configured domain and refuses a different returned hostname.
    It prints the endpoint URL, **never your key**. The first load can take longer.
 7. Keep the GPU session active during your demo. To release it, run
    `stop_ccis_api()` and stop the Kaggle session. Never publish secret values
@@ -65,9 +70,18 @@ Variables, set the following for Production (and Preview if needed):
 | `DEMO_ACCESS_CODE` | Optional shared passphrase to restrict demo access |
 
 **Redeploy after changing variables.** Open the website and click **Reconnect**.
-If Kaggle/ngrok issues a different URL after restarting, update `INFERENCE_BASE_URL`
-and redeploy again. Use a reserved ngrok domain if your account offers one and you
-want a stable endpoint; free-plan capabilities and transfer limits can change.
+Keep the same `PUBLIC_BASE_URL` and saved secrets when restarting Kaggle.
+You do not need to change Vercel variables for a notebook restart with those same
+settings. If ngrok rejects the domain, check that it is still assigned to the
+account owning `NGROK_AUTHTOKEN`; do not substitute a random URL. The notebook
+reports an error instead of silently changing the endpoint. The model remains
+offline whenever the Kaggle GPU session is stopped.
+
+Vercel hides saved Secret values, including `INFERENCE_API_KEY`, in its editor.
+A hidden value does not mean it was deleted. Keep the existing key unless you
+intentionally rotate it in both services. Kaggle secrets must also be enabled
+for the notebook you run. A `Stopping forwarder` / `Listener closed` message
+while rerunning the cell is expected when it closes its previous tunnel.
 
 When importing the GitHub repo into Vercel, select **Next.js** and leave Root
 Directory at the repository root. The app uses Node route handlers with a
