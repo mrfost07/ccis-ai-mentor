@@ -32,7 +32,11 @@ with _api_log.open("w") as _log:
 _api_tunnel = None
 _api_session = requests.Session()
 _api_session.trust_env = False
-_ngrok_config = conf.PyngrokConfig(auth_token=_ccis_ngrok_token, config_path="/tmp/ccis-ngrok.yml")
+_ngrok_config = conf.PyngrokConfig(
+    auth_token=_ccis_ngrok_token,
+    config_path="/tmp/ccis-ngrok.yml",
+    config_version="3",
+)
 
 def stop_ccis_api():
     global _api_tunnel
@@ -80,7 +84,14 @@ try:
         _answer = _response.json()["choices"][0]["message"].get("content", "")
         if not _answer.strip(): raise RuntimeError("The local inference test returned no text.")
     print("Local inference and API authentication passed. Opening the HTTPS tunnel…", flush=True)
-    _api_tunnel = ngrok.connect(addr=_api_port, proto="http", bind_tls=True, inspect=False, pyngrok_config=_ngrok_config)
+    # v3 endpoints use url/upstream, not v2 bind_tls/schemes/inspect options.
+    # "https://" selects the account's assigned, stable HTTPS dev domain.
+    _api_tunnel = ngrok.connect(
+        upstream={"url": _api_base},
+        url="https://",
+        bindings=["public"],
+        pyngrok_config=_ngrok_config,
+    )
     _public_url = _api_tunnel.public_url
     if urlsplit(_public_url).scheme != "https":
         raise RuntimeError("An HTTPS tunnel is required.")
