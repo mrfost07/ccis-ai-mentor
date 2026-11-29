@@ -1,10 +1,10 @@
 """Use ngrok's automatic endpoint unless an account-assigned domain is known."""
 from urllib.parse import urlsplit
 
-# Leave blank for automatic HTTPS selection (works with the free plan).
-# Optional: set the exact dev domain assigned in https://dashboard.ngrok.com/domains.
+# The account-assigned dev domain supplied from https://dashboard.ngrok.com/domains.
+# Keep this value saved in the notebook to reuse the same public endpoint.
 # A previous live tunnel URL is not proof that its hostname can be requested again.
-PUBLIC_BASE_URL = ""
+PUBLIC_BASE_URL = "https://nicolas-coagulable-vocatively.ngrok-free.dev"
 
 def endpoint_options(upstream_url, public_url):
     return {

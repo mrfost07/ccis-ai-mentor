@@ -8,15 +8,16 @@ ast.parse(source)
 intro = """# CCIS Mentor: Kaggle API for Vercel
 1. Enable **GPU T4 x2** and **Internet**.
 2. Add your saved **Q5_K_M** model variation under **Input**.
-3. Leave `PUBLIC_BASE_URL = ""` for automatic HTTPS selection on the free plan.
-   Only set a hostname if it is the dev domain assigned to your account in
-   **ngrok Dashboard > Domains**. An earlier tunnel URL may not be reusable.
+3. `PUBLIC_BASE_URL` is set to your account-assigned dev domain:
+   `https://nicolas-coagulable-vocatively.ngrok-free.dev`. Keep this value saved.
+   Use the **NGROK_AUTHTOKEN** from the same account that owns this dev domain.
 4. In **Add-ons > Secrets**, add and enable **NGROK_AUTHTOKEN** (from ngrok)
    and **CCIS_INFERENCE_KEY** (your own random 32+ character API key).
 5. Run the code cell, then copy the printed URL into Vercel's
    **INFERENCE_BASE_URL** and use the same shared key for **INFERENCE_API_KEY**.
 6. Redeploy Vercel after changing its settings, open the site, and click **Reconnect**.
-   Keep the existing key on restarts. If the printed URL changes, update only the base URL.
+   Future restarts reuse the configured domain and existing key; no Vercel edit is
+   needed while those settings stay the same. Keep Kaggle running during your demo.
 
 This is a session-based demo. It does not bypass Kaggle timeouts or GPU quotas.
 No model training runs here. The API key is never printed or saved in outputs.
