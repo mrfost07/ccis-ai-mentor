@@ -85,9 +85,11 @@ platform blocks it, use a supported inference host instead of bypassing restrict
 
 ## Chat
 
+- The interface displays **AI Mentor**, uses the official CodeHub C mark, and
+  defaults to dark mode. The sun/moon button switches themes and remembers the choice.
 - Streams model output, supports Stop, retry, Markdown and code copying.
 - History stays in this browser's local storage, with Markdown export.
-- **Brief approach** requests an optional model-generated summary. It is not a
+- The **Thinking** switch inside the message composer requests an optional model-generated summary. It is not a
   promise of verified internal reasoning or a change to the model's training.
 - The model has a 2,048-token context. Old complete turns are trimmed when needed;
   a single oversized message is rejected rather than silently truncating code.

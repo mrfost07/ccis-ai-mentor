@@ -30,7 +30,6 @@ import {
   type PromptSuggestion,
   type PromptSuggestionsLabels,
 } from "@/components/ui/prompt-suggestions";
-import { Tag } from "@/components/ui/status-pill";
 import { Tooltip } from "@/components/ui/tooltip-hint";
 import { EASE_OUT, instant as instantTransition, spring } from "@/lib/motion-tokens";
 import { cn } from "@/lib/utils";
@@ -109,6 +108,11 @@ export type AIChatProps = {
   locale?: string;
   className?: string;
   conversationActions?: Pick<ConversationListProps, "onRename" | "onPin" | "onDelete">;
+  headerActions?: React.ReactNode;
+  sidebarNavigation?: React.ReactNode;
+  sidebarFooter?: React.ReactNode;
+  composerFooter?: React.ReactNode;
+  composerTools?: React.ReactNode;
 };
 
 /**
@@ -132,6 +136,11 @@ export function AIChat({
   locale,
   className,
   conversationActions,
+  headerActions,
+  sidebarNavigation,
+  sidebarFooter,
+  composerFooter,
+  composerTools,
 }: AIChatProps) {
   const labels = { ...defaultLabels, ...labelOverrides };
   const { conversations, activeId, title, model, messages, followUps, starters } = data;
@@ -192,13 +201,15 @@ export function AIChat({
         aria-controls={historyId}
         aria-keyshortcuts={"Meta+\\ Control+\\"}
         onClick={(event) => toggleSidebar(event.detail === 0)}
-        className="hidden @4xl:inline-flex rtl:[&_svg]:-scale-x-100"
+        className="hidden @4xl/mentor:inline-flex rtl:[&_svg]:-scale-x-100"
       />
     </Tooltip>
   );
 
   // In the open sidebar the hide toggle sits in its own header; the drawer copy has none.
   const history = (withToggle: boolean) => (
+    <div className="history-stack">
+    {sidebarNavigation}
     <ConversationList
       {...conversationActions}
       headerAction={withToggle ? sidebarToggle("end") : undefined}
@@ -215,6 +226,8 @@ export function AIChat({
       }}
       className="max-w-none"
     />
+    {sidebarFooter}
+    </div>
   );
 
   return (
@@ -228,7 +241,7 @@ export function AIChat({
           }
         }}
         className={cn(
-          "@container relative flex h-full w-full overflow-hidden bg-background text-foreground",
+          "@container/mentor relative flex h-full w-full overflow-hidden bg-background text-foreground",
           className,
         )}
       >
@@ -268,8 +281,8 @@ export function AIChat({
             <h2 className="min-w-0 truncate text-[0.9375rem] font-medium">
               {empty ? labels.newChat : title}
             </h2>
-            <Tag className="hidden shrink-0 @md:inline-flex">{model}</Tag>
             <div className="ms-auto flex items-center gap-1.5">
+              {headerActions}
               {!empty && (
                 <IconButton icon={Export} label={labels.share} onClick={onShare} />
               )}
@@ -332,6 +345,7 @@ export function AIChat({
                   showModes={false}
                   allowAttachments={false}
                   allowQueue={false}
+                  tools={composerTools}
                   status={status}
                   onSubmit={(message) => send(message.text)}
                   onStop={onStop}
@@ -339,7 +353,8 @@ export function AIChat({
                   labels={labels.composer}
                   className="max-w-none"
                 />
-                <div className="flex justify-end px-1">
+                <div className="composer-meta">
+                  {composerFooter}
                   {data.context.segments.length > 0 && <ContextWindowMeter
                     variant="inline"
                     data={{ ...data.context, model }}

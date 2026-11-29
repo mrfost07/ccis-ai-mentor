@@ -7,6 +7,7 @@ import type { ThreadMessage } from "./ui/chat-thread";
 import type { FileChange, HunkSelection } from "./ui/file-changes";
 import type { TerminalRun } from "./ui/terminal-output";
 import { Answer } from "./answer";
+import { ScreenActions } from "./navigation";
 import { proposalSchema, SSEParser, workspaceFileSchema } from "@/lib/chat";
 import { previewDocument, runJavaScript, workspaceSchema, type WorkspaceFile } from "@/lib/workspace";
 
@@ -28,7 +29,6 @@ export function MentorWorkspace() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<WorkTab>("changes");
   const [notice, setNotice] = useState("Ask explains, Plan outlines, and Act drafts changes for you to review.");
-  const [model, setModel] = useState("Q5_K_M");
   const [online, setOnline] = useState(false);
   const [terminal, setTerminal] = useState<TerminalRun>({ command: "Browser JavaScript", cwd: "local workspace", lines: [{ text: "Click Run JavaScript to execute saved .js files. No shell, filesystem, or package installation is available.", stream: "info" }], status: "success" });
   const abort = useRef<AbortController | null>(null);
@@ -45,12 +45,13 @@ export function MentorWorkspace() {
     setSnapshots([{ id: crypto.randomUUID(), label: "Workspace opened", at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), files: restored, changes: [] }]);
     setLoaded(true);
     fetch("/api/status", { signal: AbortSignal.timeout(8000) }).then(response => response.json()).then(data => {
-      setOnline(data.state === "ready"); if (data.model) setModel(data.model);
+      setOnline(data.state === "ready");
       if (data.state === "locked") setNotice("Open Chat and enter the demo access code, then return here.");
     }).catch(() => setOnline(false));
     return () => { abort.current?.abort(); stopRun.current?.(); };
   }, []);
   useEffect(() => {
+
     if (!loaded) return;
     try { localStorage.setItem("ccis-workspace-v1", JSON.stringify(files)); } catch { setNotice("Browser storage is unavailable. Download your workspace to keep it."); }
   }, [files, loaded]);
@@ -148,8 +149,7 @@ export function MentorWorkspace() {
   const thread: ThreadMessage[] = turns.map(turn => ({ id: turn.id, role: turn.role, at: turn.at, streaming: busy && turn.id === turns.at(-1)?.id,
     content: turn.role === "user" ? <div className="user-message">{turn.raw}</div> : <><Answer raw={turn.raw} streaming={busy && turn.id === turns.at(-1)?.id} />{turn.error && <p className="reply-error" role="alert">{turn.error}</p>}</> }));
 
-  if (!loaded) return <main className="loading-screen">Opening workspace…</main>;
-  return <main className="mentor-app workspace-app">
+const workControls = <div className="work-controls">
     <div className="workspace-toolbar"><span className="workspace-label">Browser workspace · {online ? "Model connected" : "Model offline"}</span><div>
       <button disabled={busy} onClick={() => upload.current?.click()}><UploadSimple size={15} />Import files</button>
       <button onClick={download}><DownloadSimple size={15} />Download</button>
@@ -169,15 +169,18 @@ export function MentorWorkspace() {
       <details><summary>Edit file</summary><textarea aria-label={`Edit ${selected}`} spellCheck={false} disabled={busy} value={draft} onChange={event => setDraft(event.target.value)} /></details>
     </div>
     <p className="workspace-notice" role="status">{notice}</p>
-    <div className="chat-screen"><CodingAgent status={busy ? "streaming" : "idle"} tab={tab} onTabChange={setTab} onSend={message => void send(message)} onStop={() => abort.current?.abort()}
+  </div>;
+
+  if (!loaded) return <main className="loading-screen">Opening workspace…</main>;
+  return <main className="mentor-app workspace-app">
+    <div className="chat-screen"><CodingAgent headerActions={<ScreenActions workspace />} workControls={workControls} chatIntro={<div className="agent-intro"><span className="assistant-logo"><img src="/codehub-mark.png" width="22" height="19" alt="CodeHub" /></span><h3>A little help with your next build.</h3><p>Bring a file, ask a question, or make a small change to the starter page. Review every change before applying it.</p><span>Ask to understand. Plan your approach. Act to draft changes.</span></div>} status={busy ? "streaming" : "idle"} tab={tab} onTabChange={setTab} onSend={message => void send(message)} onStop={() => abort.current?.abort()}
       onApply={apply} onDiscard={() => { setPending([]); setNotice("Proposed changes discarded. Saved files are unchanged."); }}
       onRestore={checkpointItem => { if (busy) return; const index = snapshots.findIndex(item => item.id === checkpointItem.id); const snapshot = snapshots[index]; if (snapshot) { setFiles(snapshot.files); setSnapshots(current => current.slice(0, index + 1)); setPending([]); setSelected(snapshot.files[0].path); setDraft(snapshot.files[0].content); setNotice("Browser workspace restored."); } }}
       labels={{ noChanges: "Act drafts small file changes here. Review them before applying.", askForChange: "Ask about your files, plan a change, or build something small…", panes: { chat: "Chat", changes: "Changes", terminal: "Console", preview: "Preview" }, composer: { working: "Drafting…", followUp: "Write your next request…", shortcuts: "" } }}
-      data={{ title: "Coding agent", repo: "Browser workspace", branch: "local workspace", model: `CCIS Mentor · ${model}`, user: { name: "You" }, messages: thread,
-        activity: busy ? { label: "Waiting for the Kaggle model", startedAt: started.current, status: "working" } : undefined,
+      data={{ title: "Coding agent", repo: "Browser workspace", branch: "local workspace", model: "AI Mentor", user: { name: "You" }, messages: thread,
+        activity: busy ? { label: "Waiting for AI Mentor", startedAt: started.current, status: "working" } : undefined,
         files: changes, terminal, checkpoints: snapshots.map(snapshot => ({ id: snapshot.id, label: snapshot.label, at: snapshot.at, files: snapshot.changes })),
         preview: { url: "Static HTML / CSS preview", content: <iframe title="Workspace preview" sandbox="" srcDoc={preview} className="workspace-preview" /> },
       }} /></div>
-    <footer className="demo-footer"><span>Files stay in this browser. Download a copy to keep them.</span><span>JavaScript runs in an isolated browser worker. Preview renders HTML/CSS.</span></footer>
   </main>;
 }

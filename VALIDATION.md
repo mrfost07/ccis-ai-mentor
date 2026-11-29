@@ -8,6 +8,8 @@
   rendered chat, history persistence, code blocks, history drawer, JavaScript
   execution in the actual browser sandbox, model proposal review/apply, and
   isolated preview with scripts removed.
+- Dark by default, remembered light/dark switching across reloads and routes,
+  embedded Thinking switch, AI Mentor display labels, and the official avatar.
 - UI inference responses were a local test stub. The sandbox code really ran.
   This is not a claim that the live Kaggle model was tested from Vercel.
 - Kaggle cell Python syntax and generated notebook contents validated locally.

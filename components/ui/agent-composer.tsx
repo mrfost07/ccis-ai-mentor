@@ -50,6 +50,7 @@ export type AgentComposerProps = {
   onStop?: () => void;
   allowAttachments?: boolean;
   allowQueue?: boolean;
+  tools?: React.ReactNode;
   placeholder?: string;
   /** UI strings, for translating. */
   labels?: Partial<AgentComposerLabels>;
@@ -178,6 +179,7 @@ export function AgentComposer({
   onStop,
   allowAttachments = true,
   allowQueue = true,
+  tools,
   placeholder: placeholderProp,
   labels: labelOverrides,
   className,
@@ -475,6 +477,7 @@ export function AgentComposer({
             className="block max-h-[180px] min-h-16 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm leading-6 outline-none placeholder:text-muted-foreground"
           />
           <div className="flex items-center gap-2 ps-4 pe-2 pb-2">
+            {tools}
             <p className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-xs text-muted-foreground">
               {streaming ? (
                 <>

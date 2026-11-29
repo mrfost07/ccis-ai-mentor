@@ -82,6 +82,9 @@ export type CodingAgentProps = {
   locale?: string;
   labels?: Partial<CodingAgentLabels>;
   className?: string;
+  headerActions?: React.ReactNode;
+  workControls?: React.ReactNode;
+  chatIntro?: React.ReactNode;
 };
 
 export type CodingAgentLabels = {
@@ -149,6 +152,9 @@ export function CodingAgent({
   locale,
   labels: labelOverrides,
   className,
+  headerActions,
+  workControls,
+  chatIntro,
 }: CodingAgentProps) {
   const labels = { ...defaultLabels, ...labelOverrides };
   const root = useRef<HTMLDivElement>(null);
@@ -202,6 +208,7 @@ export function CodingAgent({
       onSend={onSend}
       onStop={onStop}
       locale={locale}
+      chatIntro={chatIntro}
     />
   );
 
@@ -226,6 +233,7 @@ export function CodingAgent({
               </Tag>
             </div>
             <div className="flex items-center gap-1">
+              {headerActions}
               {wide && (
                 <>
                   <PaneToggle
@@ -289,6 +297,7 @@ export function CodingAgent({
               >
                 <div className="h-full min-w-[26rem]">
                   <WorkPanel
+                    workControls={workControls}
                     data={data}
                     tab={tab}
                     onTabChange={setTab}
@@ -307,6 +316,7 @@ export function CodingAgent({
                 chat
               ) : (
                 <WorkPanel
+                  workControls={workControls}
                   data={data}
                   tab={pane}
                   changes={changes}
@@ -359,9 +369,11 @@ function ChatColumn({
   onSend,
   onStop,
   locale,
+  chatIntro,
 }: Pick<CodingAgentProps, "onSend" | "onStop" | "locale"> & {
   data: CodingAgentData;
   status: "idle" | "streaming";
+  chatIntro?: React.ReactNode;
 }) {
   const labels = useContext(LabelsContext);
   const [draft, setDraft] = useState("");
@@ -392,7 +404,7 @@ function ChatColumn({
         labels={labels.thread}
         contentClassName="w-full px-3 @md:px-4"
         footer={
-          data.activity && (
+          <>{data.messages.length === 0 && chatIntro}{data.activity && (
             <AgentStatus
               data={data.activity}
               onStop={onStop}
@@ -400,7 +412,7 @@ function ChatColumn({
               labels={labels.activity}
               className="mt-3 max-w-none"
             />
-          )
+          )}</>
         }
       />
       <div
@@ -444,12 +456,14 @@ function WorkPanel({
   onDiscard,
   applying,
   onRestore,
+  workControls,
 }: Pick<CodingAgentProps, "onApply" | "onDiscard" | "applying" | "onRestore"> & {
   data: CodingAgentData;
   tab: WorkTab;
   /** Without it the panel shows `tab` and renders no tab list (narrow layout). */
   onTabChange?: (tab: WorkTab) => void;
   changes: number;
+  workControls?: React.ReactNode;
 }) {
   const labels = useContext(LabelsContext);
   const body = (current: WorkTab) =>
@@ -489,6 +503,7 @@ function WorkPanel({
             </TabList>
             <Checkpoints data={data.checkpoints} onRestore={onRestore} />
           </div>
+          {workControls}
           {(["changes", "terminal", "preview"] as const).map((value) => (
             <TabPanel key={value} value={value} className="min-h-0 flex-1">
               {body(value)}
@@ -506,6 +521,7 @@ function WorkPanel({
             </Tag>
             <Checkpoints data={data.checkpoints} onRestore={onRestore} />
           </div>
+          {workControls}
           <div className="min-h-0 flex-1">{body(tab)}</div>
         </>
       )}

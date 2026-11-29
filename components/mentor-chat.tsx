@@ -1,10 +1,11 @@
 "use client";
-import { ArrowClockwise, BracketsCurly, Bug, Code, Copy, Lock, WarningCircle } from "@phosphor-icons/react";
+import { ArrowClockwise, Brain, BracketsCurly, Bug, Code, Copy, Lock, WarningCircle } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { AIChat } from "@/components/ui/ai-chat";
 import { Answer } from "./answer";
 import { SSEParser, splitApproach } from "@/lib/chat";
+import { ScreenActions, SidebarNavigation } from "./navigation";
 
 const storedMessage = z.object({ id: z.string(), role: z.enum(["user", "assistant"]), raw: z.string().max(100_000), at: z.string().datetime(), state: z.enum(["complete", "streaming", "stopped", "error"]), error: z.string().optional() });
 const storedChat = z.object({ id: z.string(), title: z.string().max(200), updatedAt: z.string().datetime(), pinned: z.boolean().optional(), messages: z.array(storedMessage).max(300) });
@@ -148,7 +149,7 @@ export function MentorChat() {
   }
   async function exportChat() {
     if (!active?.messages.length) return;
-    const text = active.messages.map(message => `## ${message.role === "user" ? "You" : "CCIS Mentor"}\n\n${message.raw}${message.error ? `\n\nError: ${message.error}` : ""}`).join("\n\n");
+    const text = active.messages.map(message => `## ${message.role === "user" ? "You" : "AI Mentor"}\n\n${message.raw}${message.error ? `\n\nError: ${message.error}` : ""}`).join("\n\n");
     const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
     const link = document.createElement("a"); link.href = url; link.download = "ccis-mentor-chat.md"; link.click(); URL.revokeObjectURL(url);
   }
@@ -162,19 +163,19 @@ export function MentorChat() {
     finally { setUnlocking(false); }
   }
 
-  if (!loaded) return <main className="loading-screen" role="status">Opening CCIS Mentor…</main>;
+  if (!loaded) return <main className="loading-screen" role="status">Opening AI Mentor…</main>;
   return <main className="mentor-app">
-    <div className="connection-bar">
-      <span className={`connection-status ${connection.state}`} role="status"><span className="status-dot" />{busy ? "Mentor is responding…" : connection.message}</span>
-      <div className="connection-actions"><label><input type="checkbox" checked={approach} disabled={busy} onChange={event => setApproach(event.target.checked)} />Brief approach</label>
-        <button type="button" disabled={busy || connection.state === "checking"} onClick={() => void checkConnection()} aria-label="Reconnect to model"><ArrowClockwise size={15} /><span>Reconnect</span></button></div>
-    </div>
-    {connection.state === "locked" ? <div className="access-screen"><Lock size={28} /><h1>CCIS Mentor demo</h1><p>Enter the access code shared by the demo owner.</p><form onSubmit={unlock}><label htmlFor="access-code">Access code</label><input id="access-code" type="password" autoComplete="current-password" value={code} onChange={event => setCode(event.target.value)} required /><button type="submit" disabled={unlocking}>{unlocking ? "Opening…" : "Open demo"}</button></form>{notice && <p role="alert">{notice}</p>}</div> : <>
+    {connection.state === "locked" ? <div className="access-screen"><Lock size={28} /><h1>AI Mentor demo</h1><p>Enter the access code shared by the demo owner.</p><form onSubmit={unlock}><label htmlFor="access-code">Access code</label><input id="access-code" type="password" autoComplete="current-password" value={code} onChange={event => setCode(event.target.value)} required /><button type="submit" disabled={unlocking}>{unlocking ? "Opening…" : "Open demo"}</button></form>{notice && <p role="alert">{notice}</p>}</div> : <>
       {notice && <div className="chat-notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification">Dismiss</button></div>}
       <div className="chat-screen"><AIChat
+        headerActions={<ScreenActions />}
+        sidebarNavigation={<SidebarNavigation />}
+        composerTools={<button type="button" role="switch" aria-checked={approach} aria-label="Thinking" title="Include a short approach summary" className="thinking-switch" disabled={busy} onClick={() => setApproach(value => !value)}><Brain size={15} /><span>Thinking</span><span className="switch-track" aria-hidden="true"><span /></span></button>}
+        sidebarFooter={<div className="sidebar-about"><span>Built for CCIS CodeHub</span><span>By Mark Renier B. Fostanes</span></div>}
+        composerFooter={<div className="composer-options"><span className={`connection-status ${connection.state}`} title={connection.message} role="status"><span className="status-dot" />{busy ? "Responding…" : connection.state === "ready" ? "Connected" : connection.state === "checking" ? "Connecting…" : "Offline"}</span><button type="button" disabled={busy || connection.state === "checking"} onClick={() => void checkConnection()} aria-label="Reconnect to model" title="Reconnect"><ArrowClockwise size={14} /></button></div>}
         status={busy ? "streaming" : "idle"}
         data={{ conversations: chats.filter(chat => chat.messages.length).map(({ id, title, updatedAt, pinned }) => ({ id, title, updatedAt, pinned })), activeId,
-          title: active?.title || "CCIS Mentor", model: `CCIS Mentor · ${connection.model || "Q5_K_M"}`,
+          title: active?.title || "AI Mentor", model: "AI Mentor",
           user: { name: "You" }, starters, context: { limit: 2048, segments: tokens === null ? [] : [{ id: "last", label: "Last request", tokens, color: "var(--brand)" }] },
           messages: (active?.messages || []).map(message => ({ id: message.id, role: message.role, at: message.at, streaming: message.state === "streaming", content: message.role === "user" ? <div className="user-message">{message.raw}</div> : <>
             <Answer raw={message.raw} streaming={message.state === "streaming"} />
@@ -184,7 +185,7 @@ export function MentorChat() {
             {message.state === "complete" && <button className="copy-answer" aria-label="Copy answer" onClick={async () => { try { await navigator.clipboard.writeText(splitApproach(message.raw).answer); setNotice("Answer copied."); } catch { setNotice("The browser could not copy the answer. Select and copy the text instead."); } }}><Copy size={14} />Copy</button>}
           </> })),
         }}
-        labels={{ newChat: "CCIS CodeHub Mentor", startersHeading: "What are you working on?", placeholder: "Ask a programming question or paste your code…", replyPlaceholder: "Ask a follow-up…", share: "Export chat", composer: { followUp: "Write your next message…", working: "Responding…", shortcuts: "", message: "Message CCIS Mentor" } }}
+        labels={{ newChat: "AI Mentor", startersHeading: "What are you working on?", placeholder: "Ask a programming question or paste your code…", replyPlaceholder: "Ask a follow-up…", share: "Export chat", composer: { followUp: "Write your next message…", working: "Responding…", shortcuts: "", message: "Message AI Mentor" } }}
         onSend={text => void send(text)} onStop={() => abort.current?.abort()} onNewChat={newChat}
         onShare={() => void exportChat()}
         onSelectConversation={chat => { if (!busy) { setActiveId(chat.id); setTokens(null); setNotice(""); } }}
@@ -194,7 +195,6 @@ export function MentorChat() {
           onDelete: chat => { if (busy) return; setChats(current => current.filter(item => item.id !== chat.id)); if (activeId === chat.id) { const next = createChat(); setChats(current => [next, ...current]); setActiveId(next.id); } },
         }}
       /></div>
-      <footer className="demo-footer"><span>Created by Mark Renier B. Fostanes</span><span>Chats stay in this browser. The mentor can make mistakes.</span></footer>
     </>}
   </main>;
 }

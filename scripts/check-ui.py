@@ -22,12 +22,25 @@ with sync_playwright() as p:
         route.fulfill(status=200,content_type="text/event-stream",body=data)
     page.route("**/api/chat",inference)
     page.goto(BASE);page.get_by_text("What are you working on?",exact=True).wait_for()
+    assert page.locator('html').evaluate("node=>node.classList.contains('dark')"),"Dark must be the default"
     page.screenshot(path=str(OUT/"chat-desktop.png"))
-    box=page.get_by_role("textbox",name="Message CCIS Mentor")
+    page.get_by_role("button",name="Switch to light mode",exact=True).click()
+    assert not page.locator('html').evaluate("node=>node.classList.contains('dark')")
+    page.reload();page.get_by_role("button",name="Switch to dark mode",exact=True).wait_for()
+    page.screenshot(path=str(OUT/"chat-desktop-light.png"))
+    page.get_by_role("button",name="Switch to dark mode",exact=True).click()
+    thinking=page.get_by_role("switch",name="Thinking",exact=True)
+    assert thinking.locator('xpath=ancestor::section[1]').locator('textarea').count()==1,"Thinking must live inside the composer"
+    thinking.click()
+    box=page.get_by_role("textbox",name="Message AI Mentor")
     box.fill("Explain loops");box.press("Enter")
     page.get_by_text("A loop repeats a block of code.",exact=True).wait_for()
     assert page.locator("pre code").inner_text().startswith("for i in range(3)")
     assert all(item["role"]!="system" for item in calls[0]["messages"])
+    assert calls[0]["approach"] is False
+    assert 'Q5_K_M' not in page.locator('body').inner_text()
+    assert 'CCIS Mentor' not in page.locator('body').inner_text()
+    assert page.locator('.assistant-logo img').first.get_attribute('src')=='/codehub-mark.png'
     page.screenshot(path=str(OUT/"chat-reply-desktop.png"))
     page.reload();page.get_by_text("A loop repeats a block of code.",exact=True).wait_for()
     for width,height in [(768,1024),(390,844)]:
@@ -37,7 +50,8 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Open chat history",exact=True).click()
     page.get_by_role("dialog",name="Chat history",exact=True).wait_for()
     page.keyboard.press("Escape")
-    page.get_by_role("link",name="Coding agent",exact=True).click()
+    page.get_by_label("Coding agent",exact=True).click()
+    page.get_by_role("radio",name="Console",exact=True).click()
     page.get_by_role("button",name="Run JavaScript",exact=True).wait_for()
     page.get_by_role("button",name="Run JavaScript",exact=True).click()
     # The narrow screen has an explicit pane switch; changing the controlled
@@ -59,9 +73,10 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT/"agent-preview-mobile.png"))
     page.set_viewport_size({"width":1440,"height":950});page.wait_for_timeout(500)
     page.get_by_role("tab",name="Preview",exact=True).click()
+    page.wait_for_timeout(500)
     page.screenshot(path=str(OUT/"agent-desktop.png"))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors,errors
-    print("Passed: desktop/tablet/mobile chat, history, code, mobile drawer, real sandbox JavaScript, agent proposals, apply, and isolated preview.")
+    print("Passed: default dark, saved light/dark toggle, embedded Thinking switch, AI Mentor labels, official avatar, desktop/tablet/mobile chat, history, real sandbox JavaScript, agent proposals/apply/preview.")
     print("Screenshots:",OUT)
     browser.close()

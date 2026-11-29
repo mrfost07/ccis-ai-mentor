@@ -24,6 +24,8 @@ The user also supplied the TUFFUI coding agent screen. Its separate coding works
 
 Use the user's attached MIT-licensed TUFFUI AIChat screen and its component system. Preserve its layout and interaction model. The product name is CCIS CodeHub Mentor. Mark Renier B. Fostanes created the platform and studies at Surigao del Norte State University. Do not invent university endorsement.
 
+The standalone interface displays the name **AI Mentor**. Its default is dark mode, with a remembered light/dark switch. Use the platform's official C logo for the assistant and app icon. Hide model quantization labels from the interface and embed the Thinking control in the composer.
+
 ## Evidence on Hand
 
 User-saved Kaggle GGUF Q4_K_M and Q5_K_M model variations, working Kaggle notebook inference, and the attached TUFFUI screen source. Model responses may contain mistakes; no quality or benchmark guarantee is part of the demo.

@@ -2,7 +2,7 @@
 // Free to use. If it helps you, you can support it: https://ko-fi.com/yurigokoryan
 "use client";
 
-import { ArrowDown, Sparkle } from "@phosphor-icons/react";
+import { ArrowDown } from "@phosphor-icons/react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
   Fragment,
@@ -171,9 +171,9 @@ export function ChatThread({
     (message.role === "assistant" ? (
       <span
         aria-hidden="true"
-        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand"
+        className="assistant-logo"
       >
-        <Sparkle weight="fill" className="size-3.5" />
+        <img src="/codehub-mark.png" width="22" height="19" alt="" />
       </span>
     ) : (
       <Avatar name={message.author ?? userName} size="sm" kind="person" />
