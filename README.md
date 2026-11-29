@@ -41,13 +41,13 @@ as offline. It does not substitute fabricated replies.
      Save that same value in a password manager; you will also use it in Vercel.
 5. Import [kaggle/CCIS_Mentor_API.ipynb](kaggle/CCIS_Mentor_API.ipynb), or copy all
    of [kaggle/KAGGLE_API_CELL.py](kaggle/KAGGLE_API_CELL.py) into one code cell.
-   `PUBLIC_BASE_URL` is pinned to the domain you supplied from
-   [ngrok Dashboard → Domains](https://dashboard.ngrok.com/domains):
-   `https://7420-34-85-203-239.ngrok-free.app`. Save this setting in your notebook.
-   When using another ngrok account, replace it with that account's assigned domain.
+   Leave `PUBLIC_BASE_URL = ""` for automatic HTTPS endpoint selection on the
+   free plan. Only set it explicitly when you know the exact dev domain assigned
+   to the same account in [ngrok Dashboard → Domains](https://dashboard.ngrok.com/domains).
+   An earlier live tunnel URL is not proof that its hostname can be requested again.
 6. Run the cell. It finds the Input GGUF, installs the native CUDA runtime,
    verifies local inference and API authentication, and opens an HTTPS tunnel.
-   It requests the exact configured domain and refuses a different returned hostname.
+   If a domain is explicitly configured, it refuses a different returned hostname.
    It prints the endpoint URL, **never your key**. The first load can take longer.
 7. Keep the GPU session active during your demo. To release it, run
    `stop_ccis_api()` and stop the Kaggle session. Never publish secret values
@@ -70,12 +70,15 @@ Variables, set the following for Production (and Preview if needed):
 | `DEMO_ACCESS_CODE` | Optional shared passphrase to restrict demo access |
 
 **Redeploy after changing variables.** Open the website and click **Reconnect**.
-Keep the same `PUBLIC_BASE_URL` and saved secrets when restarting Kaggle.
-You do not need to change Vercel variables for a notebook restart with those same
-settings. If ngrok rejects the domain, check that it is still assigned to the
-account owning `NGROK_AUTHTOKEN`; do not substitute a random URL. The notebook
-reports an error instead of silently changing the endpoint. The model remains
-offline whenever the Kaggle GPU session is stopped.
+Keep the saved secrets when restarting Kaggle. Compare the printed URL with
+Vercel's `INFERENCE_BASE_URL`; if it changed, update only that variable and redeploy.
+ngrok documents a static dev domain for free accounts, but this notebook has also
+returned changing addresses in the user's runtime. Do not assume a past address
+is reusable. `ERR_NGROK_313` means ngrok rejected a requested custom subdomain;
+use automatic selection instead, or configure the actual dev domain assigned
+to the account owning `NGROK_AUTHTOKEN`. No paid domain is required for automatic
+selection. See [ngrok's domain rules](https://ngrok.com/docs/gateway/domains).
+The model remains offline whenever the Kaggle GPU session is stopped.
 
 Vercel hides saved Secret values, including `INFERENCE_API_KEY`, in its editor.
 A hidden value does not mean it was deleted. Keep the existing key unless you

@@ -1,9 +1,17 @@
-"""A fixed public endpoint is notebook configuration, not an API secret."""
+"""Use ngrok's automatic endpoint unless an account-assigned domain is known."""
 from urllib.parse import urlsplit
 
-# Copy the exact domain from https://dashboard.ngrok.com/domains once.
-# Keep this line saved in your notebook; do not use a newly generated tunnel URL.
-PUBLIC_BASE_URL = "https://7420-34-85-203-239.ngrok-free.app"
+# Leave blank for automatic HTTPS selection (works with the free plan).
+# Optional: set the exact dev domain assigned in https://dashboard.ngrok.com/domains.
+# A previous live tunnel URL is not proof that its hostname can be requested again.
+PUBLIC_BASE_URL = ""
+
+def endpoint_options(upstream_url, public_url):
+    return {
+        "upstream": {"url": upstream_url},
+        "url": normalize_public_url(public_url) if public_url else "https://",
+        "bindings": ["public"],
+    }
 
 def normalize_public_url(value):
     if not isinstance(value, str) or not value.strip():
@@ -18,8 +26,7 @@ def normalize_public_url(value):
     return "https://" + parsed.hostname.lower()
 
 def check_public_url(expected, actual):
-    expected = normalize_public_url(expected)
     actual = normalize_public_url(actual)
-    if actual != expected:
+    if expected and actual != normalize_public_url(expected):
         raise RuntimeError(f"ngrok returned {actual}, but the configured fixed endpoint is {expected}. Setup stopped to prevent an unexpected base URL change.")
     return actual

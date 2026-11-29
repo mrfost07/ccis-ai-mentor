@@ -1,9 +1,17 @@
-"""A fixed public endpoint is notebook configuration, not an API secret."""
+"""Use ngrok's automatic endpoint unless an account-assigned domain is known."""
 from urllib.parse import urlsplit
 
-# Copy the exact domain from https://dashboard.ngrok.com/domains once.
-# Keep this line saved in your notebook; do not use a newly generated tunnel URL.
-PUBLIC_BASE_URL = "https://7420-34-85-203-239.ngrok-free.app"
+# Leave blank for automatic HTTPS selection (works with the free plan).
+# Optional: set the exact dev domain assigned in https://dashboard.ngrok.com/domains.
+# A previous live tunnel URL is not proof that its hostname can be requested again.
+PUBLIC_BASE_URL = ""
+
+def endpoint_options(upstream_url, public_url):
+    return {
+        "upstream": {"url": upstream_url},
+        "url": normalize_public_url(public_url) if public_url else "https://",
+        "bindings": ["public"],
+    }
 
 def normalize_public_url(value):
     if not isinstance(value, str) or not value.strip():
@@ -18,9 +26,8 @@ def normalize_public_url(value):
     return "https://" + parsed.hostname.lower()
 
 def check_public_url(expected, actual):
-    expected = normalize_public_url(expected)
     actual = normalize_public_url(actual)
-    if actual != expected:
+    if expected and actual != normalize_public_url(expected):
         raise RuntimeError(f"ngrok returned {actual}, but the configured fixed endpoint is {expected}. Setup stopped to prevent an unexpected base URL change.")
     return actual
 
@@ -31,7 +38,7 @@ import sys, subprocess
 from kaggle_secrets import UserSecretsClient
 
 QUANT = "Q5_K_M"  # Change to Q4_K_M only if you also update INFERENCE_MODEL_LABEL in Vercel.
-PUBLIC_BASE_URL = normalize_public_url(PUBLIC_BASE_URL)
+PUBLIC_BASE_URL = normalize_public_url(PUBLIC_BASE_URL) if PUBLIC_BASE_URL else ""
 try:
     _secrets = UserSecretsClient()
     _ccis_api_key = _secrets.get_secret("CCIS_INFERENCE_KEY").strip()
@@ -210,11 +217,9 @@ try:
         if not _answer.strip(): raise RuntimeError("The local inference test returned no text.")
     print("Local inference and API authentication passed. Opening the HTTPS tunnel…", flush=True)
     # v3 endpoints use url/upstream, not v2 bind_tls/schemes/inspect options.
-    # Require the exact account-owned domain saved in this notebook.
+    # Blank PUBLIC_BASE_URL lets ngrok select an endpoint allowed by the account.
     _api_tunnel = ngrok.connect(
-        upstream={"url": _api_base},
-        url=PUBLIC_BASE_URL,
-        bindings=["public"],
+        **endpoint_options(_api_base, PUBLIC_BASE_URL),
         pyngrok_config=_ngrok_config,
     )
     _public_url = check_public_url(PUBLIC_BASE_URL, _api_tunnel.public_url)
@@ -225,7 +230,11 @@ try:
         if _response.json().get("status") != "ok": raise RuntimeError("The public tunnel did not reach the model.")
     print("\nAPI ready. In the Vercel project's Environment Variables, set:")
     print("INFERENCE_BASE_URL=" + _public_url)
-    print("Fixed domain verified. Keep this same URL in Vercel when restarting the notebook.")
+    if PUBLIC_BASE_URL:
+        print("Configured domain verified. Keep this same URL in Vercel when restarting the notebook.")
+    else:
+        print("Automatic HTTPS endpoint selected. Compare this URL with Vercel's INFERENCE_BASE_URL.")
+        print("If the URL changed, update only INFERENCE_BASE_URL and redeploy; keep the existing API key.")
     print("INFERENCE_MODEL_LABEL=" + QUANT)
     print("INFERENCE_API_KEY = the same value you saved as CCIS_INFERENCE_KEY in Kaggle Secrets.")
     print("The API key is intentionally not printed. Redeploy Vercel after changing environment variables.")

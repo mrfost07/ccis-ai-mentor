@@ -8,6 +8,21 @@ domain = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(domain)
 
 class FixedDomainTests(unittest.TestCase):
+    def test_free_plan_uses_auto_https_without_requesting_old_hostname(self):
+        for upstream in ("http://127.0.0.1:39887", "http://127.0.0.1:59241"):
+            self.assertEqual(domain.endpoint_options(upstream, ""), {
+                "upstream": {"url": upstream}, "url": "https://", "bindings": ["public"]})
+
+    def test_auto_selection_accepts_actual_https_hostname(self):
+        self.assertEqual(domain.check_public_url("", "https://new-assigned.ngrok-free.dev"),
+            "https://new-assigned.ngrok-free.dev")
+        with self.assertRaises(ValueError):
+            domain.check_public_url("", "http://new-assigned.ngrok-free.dev")
+
+    def test_explicit_domain_is_passed_as_an_exact_url(self):
+        self.assertEqual(domain.endpoint_options("http://127.0.0.1:39887", "https://Assigned.ngrok-free.dev/")["url"],
+            "https://assigned.ngrok-free.dev")
+
     def test_normalizes_hostname_case_and_root_slash(self):
         self.assertEqual(domain.normalize_public_url(" https://Assigned-Name.ngrok-free.app/ "), "https://assigned-name.ngrok-free.app")
 
