@@ -389,7 +389,7 @@ export function AgentComposer({
             </motion.div>
           )}
         </AnimatePresence>
-        <Panel className="relative">
+        <Panel className="relative composer-input">
           {showTray && (
             <ul
               aria-label={labels.context}

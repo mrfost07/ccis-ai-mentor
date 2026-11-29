@@ -4,6 +4,8 @@ html, body { height:100%; margin:0; overflow:hidden; }
 input, textarea { caret-color:var(--brand); }
 button, a, input, textarea, summary { -webkit-tap-highlight-color:transparent; }
 :focus-visible { outline:2px solid var(--brand); outline-offset:3px; }
+.composer-input textarea:focus-visible { outline:none; outline-offset:0; }
+.composer-input:has(textarea:focus-visible) { outline:1px solid var(--muted-foreground); outline-offset:2px; }
 button { cursor:pointer; }
 button:disabled { cursor:default; }
 .mentor-app { display:flex; flex-direction:column; height:100dvh; min-height:0; background:var(--background); }
