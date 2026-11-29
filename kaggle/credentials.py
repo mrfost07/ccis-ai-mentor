@@ -23,5 +23,5 @@ if callable(globals().get("stop_ccis_api")):
 try:
     from pyngrok import ngrok, conf
 except ImportError:
-    subprocess.run([sys.executable, "-m", "pip", "install", "pyngrok==9.1.5", "requests"], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "pyngrok==9.1.4", "requests"], check=True)
     from pyngrok import ngrok, conf
