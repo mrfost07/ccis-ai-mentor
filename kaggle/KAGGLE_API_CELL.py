@@ -192,8 +192,13 @@ try:
     print("\nKeep this Kaggle GPU session running during the demo. Closing/stopping the session takes inference offline.")
     print("To stop this API, run: stop_ccis_api()")
     print("Server log:", _api_log)
-except BaseException:
+except BaseException as _setup_error:
     stop_ccis_api()
     print("API setup stopped. Recent server log (API key redacted):")
-    print(_api_log.read_text(errors="replace")[-4000:].replace(_ccis_api_key,"[REDACTED]"))
-    raise
+    print(_api_log.read_text(errors="replace")[-4000:].replace(_ccis_api_key,"[REDACTED]").replace(_ccis_ngrok_token,"[REDACTED]"))
+    if isinstance(_setup_error, KeyboardInterrupt):
+        raise
+    # Some ngrok authentication errors include the submitted token. Never leave
+    # it in a saved notebook traceback.
+    _safe_error = str(_setup_error).replace(_ccis_api_key,"[REDACTED]").replace(_ccis_ngrok_token,"[REDACTED]")
+    raise RuntimeError("API setup failed: " + _safe_error) from None
