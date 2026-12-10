@@ -87,7 +87,7 @@ with sync_playwright() as p:
     box.fill("Sort two values and show the replay");box.press("Enter")
     panel=page.get_by_role("complementary", name="Algorithm replay")
     panel.get_by_text("Python execution trace",exact=True).wait_for()
-    while panel.get_by_role("button",name="Next",exact=True).is_enabled():
+    for _ in range(3):
         panel.get_by_role("button",name="Next",exact=True).click()
     assert panel.locator("strong").all_text_contents()==["1","2"]
     panel.get_by_role("button",name="Replay",exact=True).click()
