@@ -13,15 +13,23 @@ const storedChat = z.object({ id: z.string(), title: z.string().max(200), update
 type Message = z.infer<typeof storedMessage>;
 type Chat = z.infer<typeof storedChat>;
 type Connection = { state: "checking" | "ready" | "offline" | "locked"; message: string; model?: string };
-const STORAGE = "ccis-mentor-chats-v1";
+import { TracePlayer } from "./trace-player";
+import { extractTrace, exampleTrace } from "@/lib/algorithm-trace";
+const algorithmStarters = [
+  { id: "sort", title: "Animate bubble sort", hint: "Compare and swap adjacent values.", icon: Code, prompt: "Write Python bubble sort and animate each comparison and swap for [4, 2, 3]." },
+  { id: "search", title: "Trace binary search", hint: "Follow the midpoint.", icon: BracketsCurly, prompt: "Write JavaScript binary search and trace how it finds 8 in [1, 3, 5, 8, 12]." },
+];
 const starters = [
+  { id: "shift", title: "Plan a program shift", hint: "Compare subjects and credits.", icon: BracketsCurly, prompt: "I'm shifting programs. Help me identify what to check with my adviser. Ask about my current program, destination and target semester." },
   { id: "debug", title: "Debug a piece of code", hint: "Find the problem and understand the fix.", icon: Bug, prompt: "Can you help me debug my code? Ask me for the code and error message first." },
   { id: "learn", title: "Understand a concept", hint: "Build an explanation from a small example.", icon: BracketsCurly, prompt: "Teach me how functions work in Python with a simple example and a practice question." },
   { id: "practice", title: "Practice programming", hint: "Work through a challenge, one step at a time.", icon: Code, prompt: "Give me a beginner programming exercise. Let me try before you show the solution." },
 ];
 const createChat = (): Chat => ({ id: crypto.randomUUID(), title: "New chat", updatedAt: new Date().toISOString(), messages: [] });
 
-export function MentorChat() {
+export function MentorChat({ codespace = false }: { codespace?: boolean }) {
+  const storage = codespace ? "ccis-codespace-chats-v1" : "ccis-mentor-chats-v1";
+  const [selectedTrace, setSelectedTrace] = useState("");
   const [chats, setChats] = useState<Chat[]>([]);
   const [activeId, setActiveId] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -49,20 +57,26 @@ export function MentorChat() {
   useEffect(() => {
     let restored: Chat[] = [];
     try {
-      const result = z.array(storedChat).max(30).safeParse(JSON.parse(localStorage.getItem(STORAGE) || "[]"));
+      const result = z.array(storedChat).max(30).safeParse(JSON.parse(localStorage.getItem(storage) || "[]"));
       if (result.success) restored = result.data.map(chat => ({ ...chat, messages: chat.messages.map(message => message.state === "streaming" ? { ...message, state: "stopped" } : message) }));
     } catch { /* Storage can be disabled or contain an older format. */ }
     if (!restored.length) restored = [createChat()];
     setChats(restored); setActiveId(restored[0].id); setLoaded(true);
     void checkConnection();
     return () => abort.current?.abort();
-  }, [checkConnection]);
+  }, [checkConnection, storage]);
 
   useEffect(() => {
-    if (!loaded) return;
-    try { localStorage.setItem(STORAGE, JSON.stringify(chats.slice(0, 30).map(chat => ({ ...chat, messages: chat.messages.slice(-300) })))); }
+    const traces = codespace ? (active?.messages ?? []).flatMap(message => {
+    if (message.role !== "assistant" || message.state !== "complete") return [];
+    const result = extractTrace(splitApproach(message.raw).answer);
+    return result ? [{ id: message.id, trace: result.trace }] : [];
+  }) : [];
+  const selected = traces.find(item => item.id === selectedTrace) ?? traces.at(-1);
+  if (!loaded) return;
+    try { localStorage.setItem(storage, JSON.stringify(chats.slice(0, 30).map(chat => ({ ...chat, messages: chat.messages.slice(-300) })))); }
     catch { setNotice("Browser storage is full or unavailable. Export this chat to keep a copy."); }
-  }, [chats, loaded]);
+  }, [chats, loaded, storage]);
 
   function updateMessage(chatId: string, id: string, changes: Partial<Message>) {
     setChats(current => current.map(chat => chat.id === chatId ? { ...chat, messages: chat.messages.map(message => message.id === id ? { ...message, ...changes } : message) } : chat));
@@ -71,6 +85,7 @@ export function MentorChat() {
   async function send(text: string, retry = false) {
     if (abort.current || !active || !text.trim()) return;
     if (connection.state === "locked") { setNotice("Enter the access code to start chatting."); return; }
+    setSelectedTrace("");
     const chatId = active.id;
     const controller = new AbortController(); abort.current = controller; setBusy(true); setNotice("");
     const at = new Date().toISOString();
@@ -96,7 +111,7 @@ export function MentorChat() {
     let completionTokens = 0, inputTokens = 0;
     const started = performance.now(); let first: number | null = null;
     try {
-      const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: messages.slice(-31), approach }), signal: controller.signal });
+      const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: messages.slice(-31), mode: codespace ? "codespace" : "chat", approach }), signal: controller.signal });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         requestVisitorCheck(body);
@@ -165,29 +180,35 @@ export function MentorChat() {
     finally { setUnlocking(false); }
   }
 
+  const traces = codespace ? (active?.messages ?? []).flatMap(message => {
+    if (message.role !== "assistant" || message.state !== "complete") return [];
+    const result = extractTrace(splitApproach(message.raw).answer);
+    return result ? [{ id: message.id, trace: result.trace }] : [];
+  }) : [];
+  const selected = traces.find(item => item.id === selectedTrace) ?? traces.at(-1);
   if (!loaded) return <main className="loading-screen" role="status">Opening AI Mentor…</main>;
   return <main className="mentor-app">
     {connection.state === "locked" ? <div className="access-screen"><Lock size={28} /><h1>AI Mentor demo</h1><p>Enter the access code shared by the demo owner.</p><form onSubmit={unlock}><label htmlFor="access-code">Access code</label><input id="access-code" type="password" autoComplete="current-password" value={code} onChange={event => setCode(event.target.value)} required /><button type="submit" disabled={unlocking}>{unlocking ? "Opening…" : "Open demo"}</button></form>{notice && <p role="alert">{notice}</p>}</div> : <>
       {notice && <div className="chat-notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification">Dismiss</button></div>}
-      <div className="chat-screen"><AIChat
-        headerActions={<ScreenActions />}
-        sidebarNavigation={<SidebarNavigation />}
+      <div className={codespace ? "codespace-screen" : "chat-screen"}><AIChat codespace={codespace}
+        headerActions={<ScreenActions codespace={codespace} />}
+        sidebarNavigation={<SidebarNavigation codespace={codespace} />}
         composerTools={<button type="button" role="switch" aria-checked={approach} aria-label="Thinking" title="Include a short approach summary" className="thinking-switch" disabled={busy} onClick={() => setApproach(value => !value)}><Brain size={15} /><span>Thinking</span><span className="switch-track" aria-hidden="true"><span /></span></button>}
         sidebarFooter={<div className="sidebar-about"><span>Built for CCIS CodeHub</span><span>By Mark Renier B. Fostanes</span></div>}
         composerFooter={<div className="composer-options"><span className={`connection-status ${connection.state}`} title={connection.message} role="status"><span className="status-dot" />{busy ? "Responding…" : connection.state === "ready" ? "Connected" : connection.state === "checking" ? "Connecting…" : "Offline"}</span><button type="button" disabled={busy || connection.state === "checking"} onClick={() => void checkConnection()} aria-label="Reconnect to model" title="Reconnect"><ArrowClockwise size={14} /></button></div>}
         status={busy ? "streaming" : "idle"}
         data={{ conversations: chats.filter(chat => chat.messages.length).map(({ id, title, updatedAt, pinned }) => ({ id, title, updatedAt, pinned })), activeId,
           title: active?.title || "AI Mentor", model: "AI Mentor",
-          user: { name: "You" }, starters, context: { limit: 2048, segments: tokens === null ? [] : [{ id: "last", label: "Last request", tokens, color: "var(--brand)" }] },
+          user: { name: "You" }, starters: codespace ? algorithmStarters : starters, context: { limit: 2048, segments: tokens === null ? [] : [{ id: "last", label: "Last request", tokens, color: "var(--brand)" }] },
           messages: (active?.messages || []).map(message => ({ id: message.id, role: message.role, at: message.at, streaming: message.state === "streaming", content: message.role === "user" ? <div className="user-message">{message.raw}</div> : <>
-            <Answer raw={message.raw} streaming={message.state === "streaming"} />
+            <Answer raw={codespace && message.state === "complete" ? message.raw.replace(extractTrace(splitApproach(message.raw).answer)?.block ?? "", "") : message.raw} streaming={message.state === "streaming"} />
             {message.state === "stopped" && <p className="stopped-message">Response stopped.{!message.raw && " Send another message to try again."}</p>}
             {message.error && <div className="reply-error" role="alert"><WarningCircle size={17} /><span>{message.error}</span></div>}
             {(message.state === "error" || message.state === "stopped") && message.id === active?.messages.at(-1)?.id && <button className="text-button" disabled={busy} onClick={() => void send(active.messages.at(-2)?.raw || "", true)}>Retry message</button>}
             {message.state === "complete" && <button className="copy-answer" aria-label="Copy answer" onClick={async () => { try { await navigator.clipboard.writeText(splitApproach(message.raw).answer); setNotice("Answer copied."); } catch { setNotice("The browser could not copy the answer. Select and copy the text instead."); } }}><Copy size={14} />Copy</button>}
           </> })),
         }}
-        labels={{ newChat: "AI Mentor", startersHeading: "What are you working on?", placeholder: "Ask a programming question or paste your code…", replyPlaceholder: "Ask a follow-up…", share: "Export chat", composer: { followUp: "Write your next message…", working: "Responding…", shortcuts: "", message: "Message AI Mentor" } }}
+        labels={{ newChat: codespace ? "Codespace" : "AI Mentor", startersHeading: "Start with a question", placeholder: codespace ? "Describe an algorithm or paste your code…" : "Ask about your subjects or paste your code…", replyPlaceholder: "Ask a follow-up…", share: "Export chat", composer: { followUp: "Write your next message…", working: "Responding…", shortcuts: "", message: "Message AI Mentor" } }}
         onSend={text => void send(text)} onStop={() => abort.current?.abort()} onNewChat={newChat}
         onShare={() => void exportChat()}
         onSelectConversation={chat => { if (!busy) { setActiveId(chat.id); setTokens(null); setNotice(""); } }}
@@ -196,7 +217,11 @@ export function MentorChat() {
           onPin: (chat, pinned) => setChats(current => current.map(item => item.id === chat.id ? { ...item, pinned } : item)),
           onDelete: chat => { if (busy) return; setChats(current => current.filter(item => item.id !== chat.id)); if (activeId === chat.id) { const next = createChat(); setChats(current => [next, ...current]); setActiveId(next.id); } },
         }}
-      /></div>
+      />{codespace && <aside className="codespace-visual" aria-label="Algorithm replay">
+        <header><h2>Algorithm replay</h2>{traces.length > 1 && <select aria-label="Choose a replay" value={selected?.id} onChange={e => setSelectedTrace(e.target.value)}>{traces.map((item, i) => <option key={item.id} value={item.id}>{i + 1}. {item.trace.title}</option>)}</select>}</header>
+        <TracePlayer key={selected?.id || "example"} trace={selected?.trace || exampleTrace} />
+        {!selected && <p className="trace-note">{active?.messages.some(m => m.role === "assistant" && m.state === "complete") ? "This chat has no playable trace yet. Ask for a short step-by-step replay." : "Try the example, or ask for an algorithm to generate a replay."}</p>}
+      </aside>}</div>
     </>}
   </main>;
 }

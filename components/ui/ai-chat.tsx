@@ -6,6 +6,7 @@ import { Export, List, SidebarSimple, X } from "@phosphor-icons/react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/action-button";
+import { SemesterGuide } from "@/components/semester-guide";
 import { AgentComposer } from "@/components/ui/agent-composer";
 import { Avatar } from "@/components/ui/agent-avatar";
 import { KeyCombo, type KeyHintLabels } from "@/components/ui/key-hint";
@@ -109,6 +110,7 @@ export type AIChatProps = {
   className?: string;
   conversationActions?: Pick<ConversationListProps, "onRename" | "onPin" | "onDelete">;
   headerActions?: React.ReactNode;
+  codespace?: boolean;
   sidebarNavigation?: React.ReactNode;
   sidebarFooter?: React.ReactNode;
   composerFooter?: React.ReactNode;
@@ -137,7 +139,7 @@ export function AIChat({
   className,
   conversationActions,
   headerActions,
-  sidebarNavigation,
+  codespace = false, sidebarNavigation,
   sidebarFooter,
   composerFooter,
   composerTools,
@@ -166,6 +168,10 @@ export function AIChat({
     if (root.current) setRtl(getComputedStyle(root.current).direction === "rtl");
   }, []);
   const dock = useRef<HTMLDivElement>(null);
+  function addToDraft(prompt: string) {
+    setDraft(current => current.trim() ? current.trimEnd() + "\n\n" + prompt : prompt);
+    requestAnimationFrame(() => dock.current?.querySelector("textarea")?.focus());
+  }
   const [inset, setInset] = useState(140);
 
   // The thread keeps this much room free under its last message for the composer.
@@ -282,6 +288,7 @@ export function AIChat({
               {empty ? labels.newChat : title}
             </h2>
             <div className="ms-auto flex items-center gap-1.5">
+              {!codespace && !empty && status === "idle" && <SemesterGuide compact onDraft={addToDraft} />}
               {headerActions}
               {!empty && (
                 <IconButton icon={Export} label={labels.share} onClick={onShare} />
@@ -298,12 +305,18 @@ export function AIChat({
                   className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-3 pt-6 @md:px-5"
                   style={{ paddingBottom: inset + 24 }}
                 >
+                  <div className="mentor-welcome">
+                    <span className="brand-symbol"><img src="/codehub-mark.png" width="32" height="27" alt="CodeHub" /></span>
+                    <h1>{codespace ? "Explore an algorithm" : "What are you working on?"}</h1>
+                    <p>{codespace ? "Ask for code and follow each step in the replay." : "Explore your semester, work through a coding problem, or ask in English, Taglish, or Bisaya."}</p>
+                    {!codespace && <SemesterGuide onDraft={addToDraft} />}
+                  </div>
                   <PromptSuggestions
                     data={starters}
                     variant="cards"
                     heading={labels.startersHeading}
                     labels={labels.suggestions}
-                    onSelect={(_, prompt) => send(prompt)}
+                    onSelect={(_, prompt) => addToDraft(prompt)}
                     className="mx-auto max-w-2xl"
                   />
                 </div>

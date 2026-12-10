@@ -1,16 +1,18 @@
 "use client";
 import { Check, Copy } from "@phosphor-icons/react";
-import { useState } from "react";
+import { isValidElement, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { splitApproach } from "@/lib/chat";
 
 function CodeBlock({ children }: { children: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
-  return <div className="code-block"><button type="button" aria-label="Copy code" onClick={async event => {
-    const text = event.currentTarget.parentElement?.querySelector("pre")?.textContent || "";
+  const pre = useRef<HTMLPreElement>(null);
+  const lang = isValidElement<{ className?: string }>(children) ? children.props.className?.match(/language-([\w#+.-]+)/)?.[1] : undefined;
+  return <div className="code-block"><header><span>{lang || "Code"}</span><button type="button" aria-label="Copy code" onClick={async () => {
+    const text = pre.current?.textContent || "";
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { setCopied(false); }
-  }}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? "Copied" : "Copy"}</button><pre>{children}</pre></div>;
+  }}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? "Copied" : "Copy"}</button></header><pre ref={pre}>{children}</pre></div>;
 }
 function Markdown({ text }: { text: string }) {
   return <ReactMarkdown remarkPlugins={[remarkGfm]} components={{

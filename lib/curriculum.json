@@ -1,0 +1,1950 @@
+[
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 1,
+    "code": "GESS 1",
+    "title": "Understanding the Self",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 1,
+    "code": "GESTM 4",
+    "title": "Mathematics in the Modern World",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 1,
+    "code": "GESTM 7",
+    "title": "Science, Technology and Society",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 1,
+    "code": "GESS 9",
+    "title": "Living in the IT Era",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1,
+    "note": "BSIS uses GESS 9 for two titles. Identify the term before using the code."
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 1,
+    "code": "ISPE 111",
+    "title": "IS/IT Service Management",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 1,
+    "code": "ITECC 111",
+    "title": "Introduction to Computing",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 1,
+    "code": "ITECC 112",
+    "title": "(Comp.Prog1)",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 1,
+    "code": "PATHFIT 1",
+    "title": "Movement Competency Training or MCT",
+    "units": 2,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 1,
+    "code": "NSTP 1",
+    "title": "National Service Training Program 1",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 1,
+    "code": "UNO",
+    "title": "University Orientation",
+    "units": 0,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 2,
+    "code": "GESS 2",
+    "title": "Readings in Philippine History",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 2,
+    "code": "GEAH 5",
+    "title": "Purposive Communication",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 2,
+    "code": "ITEIC 111",
+    "title": "Analytical Methods to Computing",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 112",
+      "GESTM 4"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 2,
+    "code": "ITECC 113",
+    "title": "Intermediate Programming (CompProg.2)",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 112"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 2,
+    "code": "ISPC 111",
+    "title": "Fundamentals of Information Systems",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 111",
+      "ISPE 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 2,
+    "code": "ISPE 112",
+    "title": "Human Computer Interaction",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 111",
+      "ITECC 112"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 2,
+    "code": "PATHFIT 2",
+    "title": "Exercise-based Fitness Activities",
+    "units": 2,
+    "prerequisites": [
+      "PATHFIT 1"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 1,
+    "semester": 2,
+    "code": "NSTP 2",
+    "title": "National Service Training Program 2",
+    "units": 3,
+    "prerequisites": [
+      "NSTP 1"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 1,
+    "code": "GESTM 11",
+    "title": "Environmental Science",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 1,
+    "code": "ITECC 121",
+    "title": "Data Structures and Algorithm",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 112",
+      "ITECC 113"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 1,
+    "code": "ITEIC 121",
+    "title": "Multimedia Animation and Game Development",
+    "units": 3,
+    "prerequisites": [
+      "ISPE 112",
+      "ITECC 113"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 1,
+    "code": "ITEIC 123",
+    "title": "Installation of Hardware and Software",
+    "units": 3,
+    "prerequisites": [
+      "ISPC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 1,
+    "code": "ISPC 121",
+    "title": "Professional Issues in Information Systems",
+    "units": 3,
+    "prerequisites": [
+      "ISPC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 1,
+    "code": "ISPC 122",
+    "title": "IT Infrastructure & Network Technologies",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 113",
+      "ISPC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 1,
+    "code": "ISPC 123",
+    "title": "Organizational & Management Concepts",
+    "units": 3,
+    "prerequisites": [
+      "ISPC 111",
+      "ISPE 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 1,
+    "code": "PATHFIT 3",
+    "title": "Choice of Dance, Sports, martial Arts, Group Exercise, Outdoor and Adventure",
+    "units": 2,
+    "prerequisites": [
+      "PATHFIT 1",
+      "PATHFIT 2"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 2,
+    "code": "GESS 3",
+    "title": "The Contemporary World",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 2,
+    "code": "GESS 9",
+    "title": "Life and Works of Rizal",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1,
+    "note": "BSIS uses GESS 9 for two titles. Identify the term before using the code."
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 2,
+    "code": "ITECC 122",
+    "title": "Information Management",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 121",
+      "ITECC 113"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 2,
+    "code": "ISPC 124",
+    "title": "System Analysis & Design",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 121",
+      "ISPE 112",
+      "ISPC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 2,
+    "code": "ISPC 125",
+    "title": "Financial Management and Accounting (with Software tools)",
+    "units": 3,
+    "prerequisites": [
+      "GESTM 4",
+      "ITEIC 111",
+      "ITECC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 2,
+    "code": "ISPE 122",
+    "title": "IS/IT Security and Management",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 121",
+      "ISPC 122"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 2,
+    "code": "ISPE 123",
+    "title": "IT Audit & Controls",
+    "units": 3,
+    "prerequisites": [
+      "ISPC 123"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 2,
+    "semester": 2,
+    "code": "PATHFIT 4",
+    "title": "Choice of Dance, Sports, Martial Arts, Group Exercise, Outdoor and Adventure",
+    "units": 2,
+    "prerequisites": [
+      "PATHFIT 1",
+      "PATHFIT 2",
+      "PATHFIT 3"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 1,
+    "code": "GEAH 6",
+    "title": "Art Appreciation",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 1,
+    "code": "ISPC 131",
+    "title": "Business Process Management",
+    "units": 3,
+    "prerequisites": [
+      "ISPE 122",
+      "ISPC 123"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 1,
+    "code": "ISPC 132",
+    "title": "Quantitative Methods (including Modeling & Simulation)",
+    "units": 3,
+    "prerequisites": [
+      "ITEIC 111",
+      "ISPC 125"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 1,
+    "code": "ISPC 133",
+    "title": "Enterprise Architecture System",
+    "units": 3,
+    "prerequisites": [
+      "ISPC 122",
+      "ITECC 122"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 1,
+    "code": "ISPE 131",
+    "title": "Customer Relation Management System (w/ CRM software tools)",
+    "units": 3,
+    "prerequisites": [
+      "ISPC 123",
+      "ISPC 121"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 1,
+    "code": "ITEIC 131",
+    "title": "Mobile Applications",
+    "units": 3,
+    "prerequisites": [
+      "ITEIC 121",
+      "ITECC 122"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 1,
+    "code": "ISPE 132",
+    "title": "IS Innovations and New Technologies",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [
+      "ISPC 133"
+    ],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 2,
+    "code": "GESS 8",
+    "title": "Ethics",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 2,
+    "code": "ITECC 131",
+    "title": "Application Development and Emerging Technologies with AI",
+    "units": 3,
+    "prerequisites": [
+      "ITEIC 131",
+      "ITECC 122"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 2,
+    "code": "ISPE 133",
+    "title": "Data Mining",
+    "units": 3,
+    "prerequisites": [
+      "ISPC 132"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 2,
+    "code": "ISPC 134",
+    "title": "Capstone Project 1",
+    "units": 3,
+    "prerequisites": [
+      "ISPC 124",
+      "ISPC 133"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 2,
+    "code": "ISPC 135",
+    "title": "IS Project Management (with Software Tools)",
+    "units": 3,
+    "prerequisites": [
+      "ISPC 131",
+      "ITEIC 131"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 3,
+    "semester": 2,
+    "code": "ISPC 136",
+    "title": "Evaluation of Business Performance",
+    "units": 3,
+    "prerequisites": [
+      "ISPC 131"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 4,
+    "semester": 1,
+    "code": "GESS 13",
+    "title": "The Entrepreneurial Mind",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 4,
+    "semester": 1,
+    "code": "ISPE 141",
+    "title": "Business Intelligence",
+    "units": 3,
+    "prerequisites": [
+      "ISPC 136",
+      "ISPC 135"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 4,
+    "semester": 1,
+    "code": "ISPC 141",
+    "title": "Capstone Project 2",
+    "units": 3,
+    "prerequisites": [
+      "4th Year Standing",
+      "ISPC 134"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 4,
+    "semester": 1,
+    "code": "ISPC 142",
+    "title": "IS Strategy, Management & Acquisition",
+    "units": 3,
+    "prerequisites": [
+      "4th Year Standing"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIS",
+    "year": 4,
+    "semester": 2,
+    "code": "ISPC 143",
+    "title": "Practicum/On-Job Training (500 hrs)",
+    "units": 6,
+    "prerequisites": [
+      "4th Year Standing"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 1,
+    "code": "GESS 1",
+    "title": "Understanding the Self",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 1,
+    "code": "GESTM 4",
+    "title": "Mathematics in the Modern World",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 1,
+    "code": "GESS 13",
+    "title": "The Entrepreneurial Mind",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 1,
+    "code": "GESTM 13",
+    "title": "Living in the IT Era",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 1,
+    "code": "ITECC 111",
+    "title": "Introduction to Computing",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 1,
+    "code": "ITECC 112",
+    "title": "Fundamentals of Programming",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 1,
+    "code": "PATHFit 1",
+    "title": "Movement and Competency Training",
+    "units": 2,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 1,
+    "code": "NSTP 1",
+    "title": "National Service Training Program 1",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 1,
+    "code": "UNO",
+    "title": "University Orientation",
+    "units": 0,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 2,
+    "code": "GEAH 5",
+    "title": "Purposive Communication",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 2,
+    "code": "GESS 9",
+    "title": "Life and Works of Rizal",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 2,
+    "code": "ITEIC 111",
+    "title": "Analytical Methods in Computing",
+    "units": 3,
+    "prerequisites": [
+      "GESTM 4",
+      "ITECC 111",
+      "ITECC 112"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 2,
+    "code": "ITPC 111",
+    "title": "Introduction to Human Computer Interaction",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 112"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 2,
+    "code": "ITPC 112",
+    "title": "Discrete Mathematics",
+    "units": 3,
+    "prerequisites": [
+      "GESTM 4"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 2,
+    "code": "ITECC 113",
+    "title": "Intermediate Programming",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 112"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 2,
+    "code": "PATHFit 2",
+    "title": "Exercise-based Fitness Activities",
+    "units": 2,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 1,
+    "semester": 2,
+    "code": "NSTP 2",
+    "title": "National Service Training Program 2",
+    "units": 3,
+    "prerequisites": [
+      "NSTP 1"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 1,
+    "code": "GESS 2",
+    "title": "Readings in the Philippine History",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 1,
+    "code": "GESTM 11",
+    "title": "Environmental Science",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 1,
+    "code": "ITECC 121",
+    "title": "Data Structures and Algorithm",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 113",
+      "ITPC 112"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 1,
+    "code": "ITPE 121",
+    "title": "Object Oriented Programming",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 113",
+      "ITPC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 1,
+    "code": "ITEIC 121",
+    "title": "Multimedia Animation and Game Development",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 113",
+      "ITPC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 1,
+    "code": "ITEIC 122",
+    "title": "Computer Aided Design (CAD)",
+    "units": 3,
+    "prerequisites": [
+      "ITEIC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 1,
+    "code": "ITEIC 123",
+    "title": "Installation of Hardware and Software",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 1,
+    "code": "PATHFit 3",
+    "title": "Choice Dance, Sports, Martial Arts, Group Exercise, Outdoor and Adventure Activities",
+    "units": 2,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 2,
+    "code": "GESS 3",
+    "title": "The Contemporary World",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 2,
+    "code": "GESTM 7",
+    "title": "Science Technology and Society",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 2,
+    "code": "GESS 8",
+    "title": "Ethics",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 2,
+    "code": "ITPC 121",
+    "title": "Networking 1",
+    "units": 3,
+    "prerequisites": [
+      "ITEIC 122"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 2,
+    "code": "ITPE 122",
+    "title": "Web Development",
+    "units": 3,
+    "prerequisites": [
+      "ITPE 121",
+      "ITEIC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 2,
+    "code": "ITPC 122",
+    "title": "Quantitative Methods (including Modeling and Simulation)",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 121"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 2,
+    "code": "ITECC 122",
+    "title": "Information Management",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 121",
+      "ITPE 121"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 2,
+    "semester": 2,
+    "code": "PATHFit 4",
+    "title": "Choice Dance, Sports, Martial Arts, Group Exercise, Outdoor and Adventure Activities",
+    "units": 2,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 1,
+    "code": "GEAH 6",
+    "title": "Art Appreciation",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 1,
+    "code": "ITEIC 131",
+    "title": "Mobile Applications",
+    "units": 3,
+    "prerequisites": [
+      "ITPE 122",
+      "ITECC 122"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 1,
+    "code": "ITPE 131",
+    "title": "IOT Applications",
+    "units": 3,
+    "prerequisites": [
+      "ITPE 122",
+      "ITPE 122"
+    ],
+    "corequisites": [],
+    "page": 1,
+    "note": "ITPE 122 appears twice in the printed prerequisite cell. Confirm the intended list with the adviser."
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 1,
+    "code": "ITPC 131",
+    "title": "Networking 2",
+    "units": 3,
+    "prerequisites": [
+      "ITPC 121"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 1,
+    "code": "ITPC 132",
+    "title": "Information Assurance and Security 1",
+    "units": 3,
+    "prerequisites": [
+      "ITPE 122",
+      "ITECC 122"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 1,
+    "code": "ITPC 133",
+    "title": "Advanced Database System",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 122",
+      "ITPC 122"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 1,
+    "code": "ITPC 134",
+    "title": "Integrative Programming and Technologies 1",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 122",
+      "ITPE 122"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 2,
+    "code": "ITPC 135",
+    "title": "Capstone Project 1",
+    "units": 3,
+    "prerequisites": [
+      "ITPC 133",
+      "ITEIC 131"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 2,
+    "code": "ITPC 136",
+    "title": "Information Assurance and Security 2",
+    "units": 3,
+    "prerequisites": [
+      "ITPC 132",
+      "ITPC 133"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 2,
+    "code": "ITPE 132",
+    "title": "Platform Technologies",
+    "units": 3,
+    "prerequisites": [
+      "ITPC 132",
+      "ITPE 131"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 2,
+    "code": "ITECC 131",
+    "title": "Application Development and Emerging Technologies with AI",
+    "units": 3,
+    "prerequisites": [
+      "ITPC 133",
+      "ITEIC 131",
+      "ITPE 131"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIT",
+    "year": 3,
+    "semester": 2,
+    "code": "ITPE 133",
+    "title": "Integrative Programming and Technologies 2",
+    "units": 3,
+    "prerequisites": [
+      "ITPC 134",
+      "ITPE 131"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIT",
+    "year": 4,
+    "semester": 1,
+    "code": "ITPC 141",
+    "title": "Capstone Project 2",
+    "units": 3,
+    "prerequisites": [
+      "ITPC 135",
+      "ITECC 131"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIT",
+    "year": 4,
+    "semester": 1,
+    "code": "ITPC 142",
+    "title": "System Administration and Maintenance",
+    "units": 3,
+    "prerequisites": [
+      "ITPC 136",
+      "ITPE 133"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIT",
+    "year": 4,
+    "semester": 1,
+    "code": "ITPC 143",
+    "title": "System Integration and Architecture",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 131",
+      "ITPE 132"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIT",
+    "year": 4,
+    "semester": 1,
+    "code": "ITPC 144",
+    "title": "Social Issues and Professional Practices",
+    "units": 3,
+    "prerequisites": [
+      "4th Year Standing"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSIT",
+    "year": 4,
+    "semester": 2,
+    "code": "ITPC 145",
+    "title": "Practicum/On-Job Training (500 hrs)",
+    "units": 6,
+    "prerequisites": [
+      "4th Year Standing"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 1,
+    "code": "GESS 1",
+    "title": "Understanding the Self",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 1,
+    "code": "GESTM 4",
+    "title": "Mathematics in the Modern World",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 1,
+    "code": "GESS 9",
+    "title": "Life and Works of Rizal",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 1,
+    "code": "MATH 1",
+    "title": "Foundational Course in Mathematics",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 1,
+    "code": "ITECC 111",
+    "title": "Introduction to Computing",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 1,
+    "code": "ITECC 112",
+    "title": "Fundamentals of Programming",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 1,
+    "code": "PATHFIT 1",
+    "title": "Movement Competency Training",
+    "units": 2,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 1,
+    "code": "NSTP 1",
+    "title": "National Service Training Program 1",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 1,
+    "code": "UNO",
+    "title": "University Orientation",
+    "units": 0,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 2,
+    "code": "GEAH 1",
+    "title": "Purposive Communication",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 2,
+    "code": "MATH 31",
+    "title": "Calculus 1",
+    "units": 4,
+    "prerequisites": [
+      "GESTM 4",
+      "MATH 1"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 2,
+    "code": "ITECC 113",
+    "title": "Intermediate Programming",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 112"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 2,
+    "code": "CSPC 111",
+    "title": "Discrete Structures 1",
+    "units": 3,
+    "prerequisites": [
+      "GESTM 4",
+      "MATH 1"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 2,
+    "code": "CSPC 112",
+    "title": "Human Computer Interaction",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 2,
+    "code": "CSIC 111",
+    "title": "Quantitative Methods (incldg. Modeling & …)",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 112"
+    ],
+    "corequisites": [],
+    "page": 1,
+    "note": "The printed title ends after 'Modeling &'. The rest is unspecified."
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 2,
+    "code": "PATHFIT 2",
+    "title": "Exercised-Based Fitness Activities",
+    "units": 2,
+    "prerequisites": [
+      "PATHFIT 1"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 1,
+    "semester": 2,
+    "code": "NSTP 2",
+    "title": "National Service Training Program 2",
+    "units": 3,
+    "prerequisites": [
+      "NSTP 1"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 1,
+    "code": "GESTM 5",
+    "title": "Science, Technology and Society",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 1,
+    "code": "GESS 13",
+    "title": "Entrepreneurial Mind",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 1,
+    "code": "ITECC 121",
+    "title": "Data Structures and Algorithms",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 113"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 1,
+    "code": "CSPC 121",
+    "title": "Discrete Structures 2",
+    "units": 3,
+    "prerequisites": [
+      "CSPC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 1,
+    "code": "CSPE 121",
+    "title": "Elective 1 (Graphics & Visual Computing)",
+    "units": 3,
+    "prerequisites": [
+      "CSPC 112"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 1,
+    "code": "CSPC 122",
+    "title": "Algorithms and Complexity",
+    "units": 3,
+    "prerequisites": [
+      "CSPC 111"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 1,
+    "code": "CSPC 123",
+    "title": "Research Methods in Computer Science",
+    "units": 3,
+    "prerequisites": [
+      "GEAH 5",
+      "CSIC 111"
+    ],
+    "corequisites": [],
+    "page": 1,
+    "note": "The prerequisite cell says GEAH 5, while the communication course in this prospectus is GEAH 1. Confirm equivalence with the adviser."
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 1,
+    "code": "PATHFIT 3",
+    "title": "Choice Dance, Sports, Martial Arts, Group Exercise, Outdoor and Adventure Activities",
+    "units": 2,
+    "prerequisites": [
+      "PATHFIT 1",
+      "PATHFIT 2"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 2,
+    "code": "GESS 2",
+    "title": "Readings in Philippine History",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 2,
+    "code": "GESTM 12",
+    "title": "People and the Earth's Ecosystem",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 2,
+    "code": "CSIC 121",
+    "title": "Data Mining",
+    "units": 3,
+    "prerequisites": [
+      "CSIC 111"
+    ],
+    "corequisites": [
+      "ITECC 122"
+    ],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 2,
+    "code": "ITECC 122",
+    "title": "Information Management",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 121"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 2,
+    "code": "CSPC 124",
+    "title": "Operating System",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 113"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 2,
+    "code": "CSPC 125",
+    "title": "Architecture and Organization",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 121",
+      "CSPC 122"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 2,
+    "code": "CSPC 126",
+    "title": "Object-Oriented Programming",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 121",
+      "CSPC 122"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 2,
+    "semester": 2,
+    "code": "PATHFIT 4",
+    "title": "Choice Dance, Sports, Martial Arts, Group Exercise, Outdoor and Adventure Activities",
+    "units": 2,
+    "prerequisites": [
+      "PATHFIT 1",
+      "PATHFIT 2",
+      "PATHFIT 3"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 1,
+    "code": "GEAH 2",
+    "title": "Art Appreciation",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 1,
+    "code": "GESS 3",
+    "title": "The Contemporary World",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 1,
+    "code": "CSIC 131",
+    "title": "Geographic Information Systems",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 122"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 1,
+    "code": "ITECC 131",
+    "title": "Application Development & Emerging Technologies with AI",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 122",
+      "CSPC 126"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 1,
+    "code": "CSPE 131",
+    "title": "Elective 2 (Intelligent System)",
+    "units": 3,
+    "prerequisites": [
+      "CSPE 121"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 1,
+    "code": "CSPE 132",
+    "title": "Elective 3 (Computational Science)",
+    "units": 3,
+    "prerequisites": [
+      "MATH 31",
+      "CSIC 121"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 1,
+    "code": "CSPC 131",
+    "title": "Software Engineering 1",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 122",
+      "CSPC 126"
+    ],
+    "corequisites": [],
+    "page": 1
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 2,
+    "code": "GEAH 12",
+    "title": "Philippine Popular Culture",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 2,
+    "code": "CSPC 132",
+    "title": "Programming Languages",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 131",
+      "CSPC 131"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 2,
+    "code": "CSPC 133",
+    "title": "Thesis Writing 1",
+    "units": 3,
+    "prerequisites": [
+      "ITECC 131",
+      "CSPE 131",
+      "CSPE 132",
+      "CSPC 131",
+      "CSIC 131"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 2,
+    "code": "CSPC 134",
+    "title": "Software Engineering 2",
+    "units": 3,
+    "prerequisites": [
+      "CSPC 131"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 2,
+    "code": "CSPC 135",
+    "title": "Automata Theory and Formal Languages",
+    "units": 3,
+    "prerequisites": [
+      "CSPC 121"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSCS",
+    "year": 3,
+    "semester": 2,
+    "code": "CSPC 136",
+    "title": "Information Assurance and Security",
+    "units": 3,
+    "prerequisites": [
+      "CSPC 124",
+      "CSPC 125"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSCS",
+    "year": 4,
+    "semester": 1,
+    "code": "GESS 8",
+    "title": "Ethics",
+    "units": 3,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSCS",
+    "year": 4,
+    "semester": 1,
+    "code": "CSPC 141",
+    "title": "Thesis Writing 2",
+    "units": 3,
+    "prerequisites": [
+      "CSPC 133"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSCS",
+    "year": 4,
+    "semester": 1,
+    "code": "CSPC 142",
+    "title": "Networks and Communications",
+    "units": 3,
+    "prerequisites": [
+      "CSPC 136"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSCS",
+    "year": 4,
+    "semester": 1,
+    "code": "CSPC 143",
+    "title": "Social Issues and Professional Practice",
+    "units": 3,
+    "prerequisites": [
+      "CSPC 136",
+      "CSPC 133"
+    ],
+    "corequisites": [],
+    "page": 2
+  },
+  {
+    "program": "BSCS",
+    "year": 4,
+    "semester": 2,
+    "code": "CSPC 144",
+    "title": "Practicum/On-the job Training (500 hrs)",
+    "units": 6,
+    "prerequisites": [],
+    "corequisites": [],
+    "page": 2,
+    "note": "The entry says “Requirements” without naming them. Check with the practicum coordinator."
+  }
+]

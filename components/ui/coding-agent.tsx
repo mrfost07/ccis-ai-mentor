@@ -84,7 +84,7 @@ export type CodingAgentProps = {
   className?: string;
   headerActions?: React.ReactNode;
   workControls?: React.ReactNode;
-  chatIntro?: React.ReactNode;
+  chatIntro?: (compose: (mode: ComposerMode, text: string) => void) => React.ReactNode;
 };
 
 export type CodingAgentLabels = {
@@ -373,7 +373,7 @@ function ChatColumn({
 }: Pick<CodingAgentProps, "onSend" | "onStop" | "locale"> & {
   data: CodingAgentData;
   status: "idle" | "streaming";
-  chatIntro?: React.ReactNode;
+  chatIntro?: (compose: (mode: ComposerMode, text: string) => void) => React.ReactNode;
 }) {
   const labels = useContext(LabelsContext);
   const [draft, setDraft] = useState("");
@@ -404,7 +404,11 @@ function ChatColumn({
         labels={labels.thread}
         contentClassName="w-full px-3 @md:px-4"
         footer={
-          <>{data.messages.length === 0 && chatIntro}{data.activity && (
+          <>{data.messages.length === 0 && chatIntro?.((nextMode, text) => {
+            setMode(nextMode);
+            setDraft(current => current.trim() ? current.trimEnd() + "\n\n" + text : text);
+            requestAnimationFrame(() => dock.current?.querySelector("textarea")?.focus());
+          })}{data.activity && (
             <AgentStatus
               data={data.activity}
               onStop={onStop}

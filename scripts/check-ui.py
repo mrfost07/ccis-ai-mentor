@@ -11,11 +11,14 @@ with sync_playwright() as p:
     context=browser.new_context(viewport={"width":1440,"height":950},device_scale_factor=1)
     page=context.new_page();errors=[];calls=[]
     page.on("pageerror",lambda error: errors.append(str(error)))
+    page.route("**/api/verification",lambda route:route.fulfill(json={"state":"verified"}))
     page.route("**/api/status",lambda route:route.fulfill(json={"state":"ready","message":"Kaggle model connected","model":"Q5_K_M"}))
     def inference(route):
         body=route.request.post_data_json;calls.append(body)
         if body.get("mode")=="act":
             text=json.dumps({"summary":"Changed the heading.","files":[{"path":"index.html","content":"<!doctype html><html><body><h1>Workspace updated</h1><script>parent.location='https://example.com'</script></body></html>"}]})
+        elif body.get("mode")=="codespace":
+            text="Example run.\n\n```python\na = [2, 1]\na.sort()\n```\n\n```trace\nSort two values\nCompare | 2,1 | 0,1\nSwap | 1,2 | 0,1\n```"
         else:text="A loop repeats a block of code.\n\n```python\nfor i in range(3):\n    print(i)\n```"
         chunks=[{"choices":[{"delta":{"content":text},"finish_reason":None}]},{"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"completion_tokens":38}}]
         data='event: meta\ndata: {"inputTokens":240,"trimmed":0,"context":2048}\n\n'+''.join('data: '+json.dumps(chunk)+'\n\n' for chunk in chunks)+'data: [DONE]\n\n'
@@ -76,6 +79,24 @@ with sync_playwright() as p:
     page.wait_for_timeout(500)
     page.screenshot(path=str(OUT/"agent-desktop.png"))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.goto(BASE+"/codespace")
+    page.get_by_role("heading", name="Explore an algorithm").wait_for()
+    box=page.get_by_role("textbox", name="Message AI Mentor")
+    box.fill("Sort two values and show the replay");box.press("Enter")
+    panel=page.get_by_role("complementary", name="Algorithm replay")
+    panel.get_by_text("Sort two values",exact=True).wait_for()
+    panel.get_by_role("button",name="Next",exact=True).click()
+    assert panel.locator("strong").all_text_contents()==["1","2"]
+    panel.get_by_role("button",name="Replay",exact=True).click()
+    panel.get_by_role("button",name="Pause",exact=True).click()
+    assert panel.locator("output").inner_text()=="1 / 2"
+    page.reload()
+    panel.get_by_text("Sort two values",exact=True).wait_for()
+    assert page.locator("pre code").count()==1
+    page.set_viewport_size({"width":390,"height":844})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.goto(BASE)
+    page.get_by_text("A loop repeats a block of code.",exact=True).wait_for()
     assert not errors,errors
     print("Passed: default dark, saved light/dark toggle, embedded Thinking switch, AI Mentor labels, official avatar, desktop/tablet/mobile chat, history, real sandbox JavaScript, agent proposals/apply/preview.")
     print("Screenshots:",OUT)
