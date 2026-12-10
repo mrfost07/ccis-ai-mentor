@@ -1,33 +1,159 @@
+import { parser } from "@lezer/python";
+import type { SyntaxNode } from "@lezer/common";
+
 export type Frame = { caption: string; values: string[]; active: number[] };
 export type Trace = { title: string; frames: Frame[] };
+type Value = number | number[] | undefined;
+type Scope = Map<string, Value>;
 
-export function extractTrace(answer: string) {
-  const match = /^\x60{3}trace[ \t]*\r?\n([\s\S]*?)^\x60{3}[ \t]*\r?$/m.exec(answer);
-  if (!match || match[1].length > 4000) return null;
-  const [title, ...lines] = match[1].trim().split(/\r?\n/);
-  if (!title.trim() || title.length > 100 || lines.length < 2 || lines.length > 20) return null;
-  const frames: Frame[] = [];
-  for (const line of lines) {
-    const parts = line.split("|").map(part => part.trim());
-    if (parts.length !== 3) return null;
-    const [caption, cells, indices] = parts;
-    const values = cells.split(",").map(cell => cell.trim());
-    if (!caption || caption.length > 150 || values.length > 16 || values.some(v => !v || v.length > 24)) return null;
-    if (indices !== "-" && !/^\d+(\s*,\s*\d+)*$/.test(indices)) return null;
-    const active = indices === "-" ? [] : indices.split(",").map(Number);
-    if (active.some(i => i >= values.length)) return null;
-    frames.push({ caption, values, active });
-  }
-  return { trace: { title, frames }, block: match[0] };
+function unsupported(): never { throw new Error("Outside replay subset"); }
+function integer(v: Value): number {
+  if (typeof v !== "number" || !Number.isSafeInteger(v)) unsupported();
+  return v;
+}
+function children(n: SyntaxNode) {
+  const result: SyntaxNode[] = [];
+  for (let c = n.firstChild; c; c = c.nextSibling) if (c.name !== "Comment") result.push(c);
+  return result;
 }
 
-export const exampleTrace: Trace = {
-  title: "Bubble sort · example",
-  frames: [
-    { caption: "Compare 4 and 2.", values: ["4", "2", "3"], active: [0, 1] },
-    { caption: "Swap 4 and 2.", values: ["2", "4", "3"], active: [0, 1] },
-    { caption: "Compare 4 and 3.", values: ["2", "4", "3"], active: [1, 2] },
-    { caption: "Swap 4 and 3.", values: ["2", "3", "4"], active: [1, 2] },
-    { caption: "Compare 2 and 3. The array is sorted.", values: ["2", "3", "4"], active: [0, 1] },
-  ],
-};
+// Interpret a bounded Python subset. No host APIs, imports, eval, or arbitrary calls.
+function simulate(source: string): Trace | null {
+  const root = parser.parse(source);
+  root.iterate({ enter(node) { if (node.type.isError) unsupported(); } });
+  const frames: Frame[] = [];
+  const functions = new Map<string, SyntaxNode>();
+  let fuel = 2500, depth = 0;
+  const tick = () => { if (--fuel < 0) unsupported(); };
+  const text = (n: SyntaxNode) => source.slice(n.from, n.to);
+  const snap = (n: SyntaxNode, arr: number[], indices: number[]) => {
+    if (frames.length >= 180 || arr.length > 16 || !arr.length) unsupported();
+    const line = source.slice(0, n.from).split("\n").length;
+    frames.push({ caption: "Line " + line + " · " + text(n).trim(), values: arr.map(String), active: [...new Set(indices)] });
+  };
+  function slot(n: SyntaxNode, env: Scope): [number[], number] {
+    const [base, sub] = children(n);
+    if (sub?.name !== "Subscript") unsupported();
+    const arr = expr(base, env);
+    const parts = children(sub);
+    if (!Array.isArray(arr) || parts.length !== 3) unsupported();
+    const raw = integer(expr(parts[1], env));
+    const i = raw < 0 ? raw + arr.length : raw;
+    if (i < 0 || i >= arr.length) unsupported();
+    return [arr, i];
+  }
+  function expr(n: SyntaxNode, env: Scope): Value {
+    tick();
+    const c = children(n), name = text(n);
+    switch (n.name) {
+      case "Number": return /^\d+$/.test(name) ? integer(Number(name)) : unsupported();
+      case "VariableName": return env.has(name) ? env.get(name) : unsupported();
+      case "ParenthesizedExpression": return expr(c[1], env);
+      case "UnaryExpression": return text(c[0]) === "-" ? -integer(expr(c[1], env)) : unsupported();
+      case "ArrayExpression": {
+        const arr = c.slice(1,-1).filter(x => x.name !== ",").map(x => integer(expr(x, env)));
+        snap(n, arr, []); return arr;
+      }
+      case "MemberExpression": {
+        const [a,i] = slot(n, env); snap(n,a,[i]); return a[i];
+      }
+      case "BinaryExpression": {
+        const reads: [number[], number][] = [];
+        const operand = (node: SyntaxNode) => {
+          if (node.name !== "MemberExpression" || c[1].name !== "CompareOp") return integer(expr(node, env));
+          const access = slot(node, env);
+          reads.push(access);
+          return access[0][access[1]];
+        };
+        const a = operand(c[0]), b = operand(c[2]);
+        for (const arr of new Set(reads.map(([list]) => list))) {
+          snap(n, arr, reads.filter(([list]) => list === arr).map(([, index]) => index));
+        }
+        switch (text(c[1])) {
+          case "+": return integer(a+b); case "-": return integer(a-b);
+          case "*": return integer(a*b); case "//": return integer(Math.floor(a/b));
+          case ">": return +(a>b); case "<": return +(a<b); case "==": return +(a===b);
+          case ">=": return +(a>=b); case "<=": return +(a<=b); case "!=": return +(a!==b);
+          default: return unsupported();
+        }
+      }
+      case "CallExpression": {
+        if (c[0].name !== "VariableName") unsupported();
+        const fn = text(c[0]), args = children(c[1]).slice(1,-1).filter(x => x.name !== ",").map(x => expr(x,env));
+        if (fn === "print") return undefined;
+        if (fn === "len" && args.length === 1 && Array.isArray(args[0])) return args[0].length;
+        if (fn === "range" && args.length >= 1 && args.length <= 3) {
+          const nums = args.map(integer), start = nums.length === 1 ? 0 : nums[0], end = nums.length === 1 ? nums[0] : nums[1], step = nums[2] ?? 1;
+          if (!step) unsupported();
+          const length = Math.max(0,Math.ceil((end-start)/step));
+          if (length > 128) unsupported();
+          return Array.from({length}, (_,i) => start+i*step);
+        }
+        const def = functions.get(fn);
+        if (!def || ++depth > 6) unsupported();
+        const [, ,params, body] = children(def);
+        const names = children(params).slice(1,-1).filter(x=>x.name !== ",");
+        if (names.length !== args.length || names.some(x=>x.name !== "VariableName")) unsupported();
+        const local = new Map(names.map((x,i)=>[text(x),args[i]]));
+        const result = block(body, local);
+        depth--; return result?.value;
+      }
+      default: return unsupported();
+    }
+  }
+  function block(body: SyntaxNode, env: Scope): {value: Value} | undefined {
+    for (const n of children(body)) {
+      tick(); const c = children(n);
+      switch(n.name) {
+        case ":": break;
+        case "FunctionDefinition":
+          if (depth || c.length !== 4 || ["len","range","print"].includes(text(c[1]))) unsupported();
+          functions.set(text(c[1]),n); break;
+        case "ExpressionStatement": expr(c[0],env); break;
+        case "ReturnStatement": return {value:c[1] ? expr(c[1],env) : undefined};
+        case "AssignStatement": {
+          const k = c.findIndex(x=>x.name==="AssignOp" && text(x)==="=");
+          if (k<1) unsupported();
+          const rhs=c.slice(k+1).filter(x=>x.name!==",").map(x=>expr(x,env));
+          const lhs=c.slice(0,k).filter(x=>x.name!==",");
+          if (lhs.length!==rhs.length) unsupported();
+          const writes = new Map<number[],number[]>();
+          lhs.forEach((x,i)=>{
+            if(x.name==="VariableName") env.set(text(x),rhs[i]);
+            else if(x.name==="MemberExpression") {
+              const [a,j]=slot(x,env); a[j]=integer(rhs[i]); writes.set(a,[...(writes.get(a)??[]),j]);
+            } else unsupported();
+          });
+          for(const [a,indices] of writes) snap(n,a,indices);
+          break;
+        }
+        case "ForStatement": {
+          if(c.length!==5 || c[1].name!=="VariableName") unsupported();
+          const seq=expr(c[3],env); if(!Array.isArray(seq)) unsupported();
+          for(const v of seq) { tick(); env.set(text(c[1]),v); const r=block(c[4],env); if(r)return r; }
+          break;
+        }
+        case "WhileStatement":
+          if(c.length!==3) unsupported();
+          while(integer(expr(c[1],env))) { tick(); const r=block(c[2],env); if(r)return r; } break;
+        case "IfStatement":
+          for(let i=0;i<c.length;) {
+            const otherwise=c[i].name==="else";
+            if(otherwise || integer(expr(c[i+1],env))) {
+              const r=block(c[i+(otherwise?1:2)],env); if(r)return r; break;
+            }
+            i+=3;
+          } break;
+        default: unsupported();
+      }
+    }
+  }
+  block(root.topNode,new Map());
+  return frames.length>=2 ? {title:"Python execution trace",frames} : null;
+}
+
+export function replayFromAnswer(answer: string): Trace | null {
+  const code = /^`{3}(?:python|py)[ \t]*\r?\n([\s\S]*?)^`{3}[ \t]*\r?$/m.exec(answer)?.[1];
+  if (!code || code.length>8000) return null;
+  try { return simulate(code); } catch { return null; }
+}

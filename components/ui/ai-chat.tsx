@@ -6,7 +6,6 @@ import { Export, List, SidebarSimple, X } from "@phosphor-icons/react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/action-button";
-import { SemesterGuide } from "@/components/semester-guide";
 import { AgentComposer } from "@/components/ui/agent-composer";
 import { Avatar } from "@/components/ui/agent-avatar";
 import { KeyCombo, type KeyHintLabels } from "@/components/ui/key-hint";
@@ -288,7 +287,6 @@ export function AIChat({
               {empty ? labels.newChat : title}
             </h2>
             <div className="ms-auto flex items-center gap-1.5">
-              {!codespace && !empty && status === "idle" && <SemesterGuide compact onDraft={addToDraft} />}
               {headerActions}
               {!empty && (
                 <IconButton icon={Export} label={labels.share} onClick={onShare} />
@@ -308,8 +306,7 @@ export function AIChat({
                   <div className="mentor-welcome">
                     <span className="brand-symbol"><img src="/codehub-mark.png" width="32" height="27" alt="CodeHub" /></span>
                     <h1>{codespace ? "Explore an algorithm" : "What are you working on?"}</h1>
-                    <p>{codespace ? "Ask for code and follow each step in the replay." : "Explore your semester, work through a coding problem, or ask in English, Taglish, or Bisaya."}</p>
-                    {!codespace && <SemesterGuide onDraft={addToDraft} />}
+                    <p>{codespace ? "Ask for code and follow each step in the replay." : "Ask about your subjects or your code in English, Taglish, or Bisaya."}</p>
                   </div>
                   <PromptSuggestions
                     data={starters}

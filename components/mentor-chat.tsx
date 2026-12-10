@@ -1,6 +1,6 @@
 "use client";
 import { ArrowClockwise, Brain, BracketsCurly, Bug, Code, Copy, Lock, WarningCircle } from "@phosphor-icons/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { AIChat } from "@/components/ui/ai-chat";
 import { Answer } from "./answer";
@@ -14,10 +14,10 @@ type Message = z.infer<typeof storedMessage>;
 type Chat = z.infer<typeof storedChat>;
 type Connection = { state: "checking" | "ready" | "offline" | "locked"; message: string; model?: string };
 import { TracePlayer } from "./trace-player";
-import { extractTrace, exampleTrace } from "@/lib/algorithm-trace";
+import { replayFromAnswer } from "@/lib/algorithm-trace";
 const algorithmStarters = [
   { id: "sort", title: "Animate bubble sort", hint: "Compare and swap adjacent values.", icon: Code, prompt: "Write Python bubble sort and animate each comparison and swap for [4, 2, 3]." },
-  { id: "search", title: "Trace binary search", hint: "Follow the midpoint.", icon: BracketsCurly, prompt: "Write JavaScript binary search and trace how it finds 8 in [1, 3, 5, 8, 12]." },
+  { id: "search", title: "Trace binary search", hint: "Follow the midpoint.", icon: BracketsCurly, prompt: "Write Python binary search and trace how it finds 8 in [1, 3, 5, 8, 12]." },
 ];
 const starters = [
   { id: "shift", title: "Plan a program shift", hint: "Compare subjects and credits.", icon: BracketsCurly, prompt: "I'm shifting programs. Help me identify what to check with my adviser. Ask about my current program, destination and target semester." },
@@ -28,8 +28,8 @@ const starters = [
 const createChat = (): Chat => ({ id: crypto.randomUUID(), title: "New chat", updatedAt: new Date().toISOString(), messages: [] });
 
 export function MentorChat({ codespace = false }: { codespace?: boolean }) {
+  const [pane, setPane] = useState<"chat" | "replay">("chat");
   const storage = codespace ? "ccis-codespace-chats-v1" : "ccis-mentor-chats-v1";
-  const [selectedTrace, setSelectedTrace] = useState("");
   const [chats, setChats] = useState<Chat[]>([]);
   const [activeId, setActiveId] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -67,13 +67,7 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
   }, [checkConnection, storage]);
 
   useEffect(() => {
-    const traces = codespace ? (active?.messages ?? []).flatMap(message => {
-    if (message.role !== "assistant" || message.state !== "complete") return [];
-    const result = extractTrace(splitApproach(message.raw).answer);
-    return result ? [{ id: message.id, trace: result.trace }] : [];
-  }) : [];
-  const selected = traces.find(item => item.id === selectedTrace) ?? traces.at(-1);
-  if (!loaded) return;
+    if (!loaded) return;
     try { localStorage.setItem(storage, JSON.stringify(chats.slice(0, 30).map(chat => ({ ...chat, messages: chat.messages.slice(-300) })))); }
     catch { setNotice("Browser storage is full or unavailable. Export this chat to keep a copy."); }
   }, [chats, loaded, storage]);
@@ -85,7 +79,6 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
   async function send(text: string, retry = false) {
     if (abort.current || !active || !text.trim()) return;
     if (connection.state === "locked") { setNotice("Enter the access code to start chatting."); return; }
-    setSelectedTrace("");
     const chatId = active.id;
     const controller = new AbortController(); abort.current = controller; setBusy(true); setNotice("");
     const at = new Date().toISOString();
@@ -180,17 +173,22 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
     finally { setUnlocking(false); }
   }
 
-  const traces = codespace ? (active?.messages ?? []).flatMap(message => {
-    if (message.role !== "assistant" || message.state !== "complete") return [];
-    const result = extractTrace(splitApproach(message.raw).answer);
-    return result ? [{ id: message.id, trace: result.trace }] : [];
-  }) : [];
-  const selected = traces.find(item => item.id === selectedTrace) ?? traces.at(-1);
+  const latest = active?.messages.at(-1);
+  const answer = codespace && latest?.role === "assistant" && (latest.state === "complete" || latest.state === "streaming") ? splitApproach(latest.raw).answer : "";
+  const trace = useMemo(() => replayFromAnswer(answer), [answer]);
+  const replayHint = latest?.state === "error" ? "The reply failed. Retry the message to generate code for this replay."
+    : busy ? "Waiting for a complete Python example..."
+    : latest ? "This reply has no supported replay. Ask for a short Python loop with a small list and an example call."
+    : "Ask the mentor for an algorithm. Its example run will appear here.";
   if (!loaded) return <main className="loading-screen" role="status">Opening AI Mentor…</main>;
   return <main className="mentor-app">
     {connection.state === "locked" ? <div className="access-screen"><Lock size={28} /><h1>AI Mentor demo</h1><p>Enter the access code shared by the demo owner.</p><form onSubmit={unlock}><label htmlFor="access-code">Access code</label><input id="access-code" type="password" autoComplete="current-password" value={code} onChange={event => setCode(event.target.value)} required /><button type="submit" disabled={unlocking}>{unlocking ? "Opening…" : "Open demo"}</button></form>{notice && <p role="alert">{notice}</p>}</div> : <>
       {notice && <div className="chat-notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification">Dismiss</button></div>}
-      <div className={codespace ? "codespace-screen" : "chat-screen"}><AIChat codespace={codespace}
+      {codespace && <div className="codespace-switch" role="group" aria-label="Codespace view">
+        <button type="button" aria-pressed={pane === "chat"} onClick={() => setPane("chat")}>Chat &amp; code</button>
+        <button type="button" aria-pressed={pane === "replay"} onClick={() => setPane("replay")}>Replay{trace && <span className="replay-ready">Ready</span>}</button>
+      </div>}
+      <div data-pane={pane} className={codespace ? "codespace-screen" : "chat-screen"}><AIChat className={codespace ? "codespace-chat" : undefined} codespace={codespace}
         headerActions={<ScreenActions codespace={codespace} />}
         sidebarNavigation={<SidebarNavigation codespace={codespace} />}
         composerTools={<button type="button" role="switch" aria-checked={approach} aria-label="Thinking" title="Include a short approach summary" className="thinking-switch" disabled={busy} onClick={() => setApproach(value => !value)}><Brain size={15} /><span>Thinking</span><span className="switch-track" aria-hidden="true"><span /></span></button>}
@@ -201,7 +199,7 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
           title: active?.title || "AI Mentor", model: "AI Mentor",
           user: { name: "You" }, starters: codespace ? algorithmStarters : starters, context: { limit: 2048, segments: tokens === null ? [] : [{ id: "last", label: "Last request", tokens, color: "var(--brand)" }] },
           messages: (active?.messages || []).map(message => ({ id: message.id, role: message.role, at: message.at, streaming: message.state === "streaming", content: message.role === "user" ? <div className="user-message">{message.raw}</div> : <>
-            <Answer raw={codespace && message.state === "complete" ? message.raw.replace(extractTrace(splitApproach(message.raw).answer)?.block ?? "", "") : message.raw} streaming={message.state === "streaming"} />
+            <Answer raw={message.raw} streaming={message.state === "streaming"} />
             {message.state === "stopped" && <p className="stopped-message">Response stopped.{!message.raw && " Send another message to try again."}</p>}
             {message.error && <div className="reply-error" role="alert"><WarningCircle size={17} /><span>{message.error}</span></div>}
             {(message.state === "error" || message.state === "stopped") && message.id === active?.messages.at(-1)?.id && <button className="text-button" disabled={busy} onClick={() => void send(active.messages.at(-2)?.raw || "", true)}>Retry message</button>}
@@ -218,9 +216,8 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
           onDelete: chat => { if (busy) return; setChats(current => current.filter(item => item.id !== chat.id)); if (activeId === chat.id) { const next = createChat(); setChats(current => [next, ...current]); setActiveId(next.id); } },
         }}
       />{codespace && <aside className="codespace-visual" aria-label="Algorithm replay">
-        <header><h2>Algorithm replay</h2>{traces.length > 1 && <select aria-label="Choose a replay" value={selected?.id} onChange={e => setSelectedTrace(e.target.value)}>{traces.map((item, i) => <option key={item.id} value={item.id}>{i + 1}. {item.trace.title}</option>)}</select>}</header>
-        <TracePlayer key={selected?.id || "example"} trace={selected?.trace || exampleTrace} />
-        {!selected && <p className="trace-note">{active?.messages.some(m => m.role === "assistant" && m.state === "complete") ? "This chat has no playable trace yet. Ask for a short step-by-step replay." : "Try the example, or ask for an algorithm to generate a replay."}</p>}
+        <header><h2>Algorithm replay</h2></header>
+        {trace ? <TracePlayer key={latest?.id} trace={trace} /> : <div className="replay-empty" role="status"><Code size={28} aria-hidden="true" /><h3>No replay yet</h3><p>{replayHint}</p></div>}
       </aside>}</div>
     </>}
   </main>;
