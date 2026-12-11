@@ -77,14 +77,9 @@ export async function prepareMessages(input: ChatInput, signal: AbortSignal,
     const language = requested ?? (/\bunsa\b/i.test(question) ? "bisaya" : /\bpaano\b/i.test(question) ? "taglish" : undefined);
     if (language) {
       const taglish = language === "taglish";
-      const example = taglish
-        ? "Ang loop ay nagre-repeat ng isang block ng code habang true ang condition o para sa bawat item sa list."
-        : "Ang loop magbalik-balik og padagan sa usa ka bahin sa code samtang tinuod ang kondisyon o para sa matag item sa lista.";
       const guidance = "Reply in " + (taglish ? "Taglish (Filipino mixed with English)" : "everyday Cebuano (Bisaya)") + ". Keep the explanation short and accurate.";
       messages[0].content += "\n" + guidance;
-      if (/\bloops?\b/i.test(question)) {
-        messages.at(-1)!.content += "\n\nTutor reference for this concept: " + example + " Use this wording when it answers my question. " + guidance;
-      }
+
     }
   }
   if (input.workspace.length && input.mode !== "chat") {

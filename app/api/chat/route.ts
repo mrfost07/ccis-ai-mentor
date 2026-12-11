@@ -4,22 +4,6 @@ import { requireVisitor } from "@/lib/turnstile";
 export const runtime = "nodejs";
 export const maxDuration = 180;
 
-// Constrain only short glossary questions. Debugging, examples and follow-ups
-// still go through the normal open-ended tutor.
-function loopGlossary(question: string) {
-  const match = /^(?:paano gumagana ang loop|ano ang loop|unsa ang loop)(?: sa programming)?[?.!]*(?:\s+(?:paki-explain in taglish|tubaga ko sa bisaya)(?:[, ]+(?:isang sentence lang|sa usa ka sentence))?[?.!]*)?$/i.exec(question.trim());
-  if (!match) return {};
-  const bisaya = /\bbisaya\b/i.test(question) || (!/taglish/i.test(question) && /^unsa/i.test(question));
-  const options = bisaya ? [
-    "Ang loop magbalik-balik og padagan sa usa ka bahin sa code, sama sa pagpakita sa matag ngalan sa lista.",
-    "Ang loop mosubli sa usa ka buluhaton para sa matag item sa lista o samtang tinuod pa ang kondisyon."
-  ] : [
-    "Ang loop ay nagre-repeat ng isang block ng code, halimbawa para i-print ang bawat pangalan sa isang list.",
-    "Sa loop, inuulit ng program ang isang task para sa bawat item o habang true pa ang condition."
-  ];
-  return { grammar: "root ::= " + options.map(option => JSON.stringify(option)).join(" | ") };
-}
-
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid request origin." }, { status: 403 });
   const visitorError = requireVisitor(request);
@@ -47,7 +31,6 @@ export async function POST(request: Request) {
       method: "POST", cache: "no-store", headers: inferenceHeaders(config.key), signal: controller.signal,
       body: JSON.stringify({ model: "ccis-mentor", messages: prepared.messages, max_tokens: MAX_OUTPUT,
         temperature: 0, seed: 3407, stream: true, reasoning_format: "none", cache_prompt: true,
-        ...(parsed.data.mode === "chat" ? loopGlossary(parsed.data.messages.at(-1)!.content) : {}),
         stream_options: { include_usage: true }, ...(parsed.data.mode === "act" ? { response_format: proposalFormat } : {}) }),
     });
     if (!response.ok || !response.body || !response.headers.get("content-type")?.includes("text/event-stream")) {
