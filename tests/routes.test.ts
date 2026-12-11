@@ -17,7 +17,7 @@ test("proxy streams real upstream chunks without exposing credentials", async ()
     assert.equal(response.status, 200); const text = await response.text();
     assert.match(text, /event: meta/); assert.match(text, /Hello/); assert.doesNotMatch(text, /private-upstream-key/);
     assert.equal(calls[1].key, "Bearer private-upstream-key");
-    assert.match(JSON.stringify(calls[1].body), /Surigao del Norte/);
+    assert.match(JSON.stringify(calls[1].body), /Greet them back/);
   } finally { global.fetch = original; for (const key of ["INFERENCE_BASE_URL", "INFERENCE_API_KEY", "DEMO_ACCESS_CODE"]) { if (env[key] === undefined) delete process.env[key]; else process.env[key] = env[key]; } }
 });
 test("unconfigured deployment responds with a useful offline error", async () => {
