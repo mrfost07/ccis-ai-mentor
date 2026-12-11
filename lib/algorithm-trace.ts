@@ -118,8 +118,21 @@ function simulate(source: string, example?: number[], target?: number): Trace | 
           snap(n,list,[]); return undefined;
         }
         if (c[0].name !== "VariableName") unsupported();
-        const fn = text(c[0]), args = children(c[1]).slice(1,-1).filter(x => x.name !== ",").map(x => expr(x,env));
-        if (fn === "print") return undefined;
+        const fn = text(c[0]);
+        if (fn === "print") {
+          for (const arg of children(c[1]).slice(1,-1)) {
+            if (arg.name === "," || arg.name === "String") continue;
+            if (arg.name === "FormatString") {
+              for (const replacement of children(arg)) {
+                const parts = children(replacement);
+                if (replacement.name !== "FormatReplacement" || parts.length !== 3) unsupported();
+                expr(parts[1],env);
+              }
+            } else expr(arg,env);
+          }
+          return undefined;
+        }
+        const args = children(c[1]).slice(1,-1).filter(x => x.name !== ",").map(x => expr(x,env));
         if (fn === "len" && args.length === 1 && Array.isArray(args[0])) return args[0].length;
         if (fn === "range" && args.length >= 1 && args.length <= 3) {
           const nums = args.map(integer), start = nums.length === 1 ? 0 : nums[0], end = nums.length === 1 ? nums[0] : nums[1], step = nums[2] ?? 1;
