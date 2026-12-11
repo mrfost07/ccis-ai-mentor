@@ -9,7 +9,7 @@ import type { FileChange, HunkSelection } from "./ui/file-changes";
 import type { TerminalRun } from "./ui/terminal-output";
 import { Answer } from "./answer";
 import { ScreenActions } from "./navigation";
-import { proposalSchema, SSEParser, workspaceFileSchema } from "@/lib/chat";
+import { decodeProposal, proposalSchema, SSEParser, workspaceFileSchema } from "@/lib/chat";
 import { previewDocument, runJavaScript, workspaceSchema, type WorkspaceFile } from "@/lib/workspace";
 
 type Turn = { id: string; role: "user" | "assistant"; raw: string; at: string; complete?: boolean; error?: string };
@@ -121,7 +121,7 @@ export function MentorWorkspace() {
       if (!finished || !raw.trim()) throw new Error("The reply did not finish. Try a smaller request.");
       if (message.mode === "act") {
         if (limited) throw new Error("The proposed change exceeded the model's reply limit. Ask for one smaller file change.");
-        let decoded: unknown; try { decoded = JSON.parse(raw); } catch { throw new Error("The model did not return valid file changes. Try one small change to one file."); }
+        let decoded: unknown; try { decoded = decodeProposal(raw); } catch { throw new Error("The model did not return valid file changes. Try one small change to one file."); }
         const proposal = proposalSchema.safeParse(decoded);
         if (!proposal.success) throw new Error("The proposed file changes were invalid. No files were changed.");
         setPending(proposal.data.files); setTab("changes");

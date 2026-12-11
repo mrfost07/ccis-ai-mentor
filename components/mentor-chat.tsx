@@ -175,7 +175,8 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
 
   const latest = active?.messages.at(-1);
   const answer = codespace && latest?.role === "assistant" && (latest.state === "complete" || latest.state === "streaming") ? splitApproach(latest.raw).answer : "";
-  const trace = useMemo(() => replayFromAnswer(answer), [answer]);
+  const prompt = active?.messages.at(-2)?.raw;
+  const trace = useMemo(() => replayFromAnswer(answer, prompt), [answer, prompt]);
   const replayHint = latest?.state === "error" ? "The reply failed. Retry the message to generate code for this replay."
     : busy ? "Waiting for a complete Python example..."
     : latest ? "This reply has no supported replay. Ask for a short Python loop with a small list and an example call."

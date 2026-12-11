@@ -18,7 +18,7 @@ function children(n: SyntaxNode) {
 }
 
 // Interpret a bounded Python subset. No host APIs, imports, eval, or arbitrary calls.
-function simulate(source: string): Trace | null {
+function simulate(source: string, example?: number[]): Trace | null {
   const root = parser.parse(source);
   root.iterate({ enter(node) { if (node.type.isError) unsupported(); } });
   const frames: Frame[] = [];
@@ -149,11 +149,26 @@ function simulate(source: string): Trace | null {
     }
   }
   block(root.topNode,new Map());
+  if (example && functions.size === 1 && children(root.topNode).length === 1) {
+    const [name, definition] = [...functions][0];
+    const params = children(children(definition)[2]);
+    if (params.length === 3 && params[1].name === "VariableName") {
+      const call = name + "([" + example.join(", ") + "])";
+      const trace = simulate(source + "\n" + call);
+      if (trace) return { ...trace, title: "Example call: " + call };
+    }
+  }
   return frames.length>=2 ? {title:"Python execution trace",frames} : null;
 }
 
-export function replayFromAnswer(answer: string): Trace | null {
+export function replayFromAnswer(answer: string, prompt = ""): Trace | null {
   const code = /^`{3}(?:python|py)[ \t]*\r?\n([\s\S]*?)^`{3}[ \t]*\r?$/m.exec(answer)?.[1];
   if (!code || code.length>8000) return null;
-  try { return simulate(code); } catch { return null; }
+  try {
+    const literal = prompt.match(/\[[^\[\]]*\]/)?.[0];
+    let example: unknown = [4, 2, 3];
+    if (literal) { try { example = JSON.parse(literal); } catch { example = undefined; } }
+    const valid = Array.isArray(example) && example.length <= 16 && example.every(Number.isSafeInteger);
+    return simulate(code, valid && Array.isArray(example) ? example : undefined);
+  } catch { return null; }
 }

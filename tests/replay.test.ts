@@ -22,3 +22,17 @@ test("replay follows Python comparisons and swaps, including reversed comparison
 test("unsupported, incomplete and over-budget code has no replay", () => {
   for(const sample of ["",reply("import os"),reply("a=[1,2]\nwhile 1:\n    a[0]=1"),"```python\na=[1,2]"]) assert.equal(replayFromAnswer(sample),null);
 });
+import {decodeProposal} from "../lib/chat";
+test("function-only reply traces the supplied example", () => {
+  const code = "def bubble_sort(lst):\n    n = len(lst)\n    for i in range(n-1):\n        for j in range(n-i-1):\n            if lst[j] > lst[j+1]:\n                lst[j], lst[j+1] = lst[j+1], lst[j]\n    return lst";
+  const trace = replayFromAnswer(reply(code), "Try [8,1,3]");
+  assert.deepEqual(trace?.frames.at(-1)?.values, ["1","3","8"]);
+  assert.match(trace!.title, /8, 1, 3/);
+  assert.deepEqual(replayFromAnswer(reply(code))?.frames.at(-1)?.values, ["2","3","4"]);
+});
+test("agent accepts an outer JSON fence and preserves file text", () => {
+  const proposal = {summary:"Example",files:[{path:"demo.txt",content:"<think>literal</think>"}]};
+  const wrapped = ["<think>summary</think>", "```json", JSON.stringify(proposal), "```"].join("\n");
+  assert.deepEqual(decodeProposal(wrapped), proposal);
+  assert.throws(() => decodeProposal(wrapped.slice(0,-2)));
+});
