@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { replayFromAnswer } from "../lib/algorithm-trace";
+import { replayFromAnswer, replaysFromAnswer } from "../lib/algorithm-trace";
 const reply = (source: string) => ["```python",source,"```"].join("\n");
 
 test("replay follows Python comparisons and swaps, including reversed comparisons", () => {
@@ -35,4 +35,14 @@ test("agent accepts an outer JSON fence and preserves file text", () => {
   const wrapped = ["<think>summary</think>", "```json", JSON.stringify(proposal), "```"].join("\n");
   assert.deepEqual(decodeProposal(wrapped), proposal);
   assert.throws(() => decodeProposal(wrapped.slice(0,-2)));
+});
+
+test("replays a binary search follow-up and a tree traversal in separate players", () => {
+  const search = reply("def binary_search(lst, target):\n    left, right = 0, len(lst)-1\n    while left <= right:\n        mid = (left + right) // 2\n        if lst[mid] == target:\n            return mid\n        elif lst[mid] < target:\n            left = mid+1\n        else:\n            right = mid-1\n    return -1");
+  const tree = reply("def preorder(tree, i):\n    if i >= len(tree):\n        return\n    print(tree[i])\n    preorder(tree, 2*i+1)\n    preorder(tree, 2*i+2)");
+  const traces = replaysFromAnswer(search + "\n" + tree, "find 3 in [1, 2, 3]");
+  assert.equal(traces.length, 2);
+  assert.deepEqual(traces[0].frames.at(-1)?.active, [2]);
+  assert.equal(traces[1].tree, true);
+  assert.deepEqual(traces[1].frames.flatMap(frame => frame.active), [0,1,2]);
 });

@@ -2,7 +2,7 @@ import { parser } from "@lezer/python";
 import type { SyntaxNode } from "@lezer/common";
 
 export type Frame = { caption: string; values: string[]; active: number[] };
-export type Trace = { title: string; frames: Frame[] };
+export type Trace = { title: string; tree?: boolean; frames: Frame[] };
 type Value = number | number[] | undefined;
 type Scope = Map<string, Value>;
 
@@ -18,7 +18,7 @@ function children(n: SyntaxNode) {
 }
 
 // Interpret a bounded Python subset. No host APIs, imports, eval, or arbitrary calls.
-function simulate(source: string, example?: number[]): Trace | null {
+function simulate(source: string, example?: number[], target?: number): Trace | null {
   const root = parser.parse(source);
   root.iterate({ enter(node) { if (node.type.isError) unsupported(); } });
   const frames: Frame[] = [];
@@ -152,8 +152,14 @@ function simulate(source: string, example?: number[]): Trace | null {
   if (example && functions.size === 1 && children(root.topNode).length === 1) {
     const [name, definition] = [...functions][0];
     const params = children(children(definition)[2]);
-    if (params.length === 3 && params[1].name === "VariableName") {
-      const call = name + "([" + example.join(", ") + "])";
+    const names = params.slice(1, -1).filter(node => node.name !== ",");
+    if (names.every(node => node.name === "VariableName") && (names.length === 1 || names.length === 2)) {
+      const search = names.length === 2 && /^(target|key|needle|x|value)$/.test(text(names[1]));
+      const tree = names.length === 2 && /^(i|idx|index|root)$/.test(text(names[1]));
+      if (names.length === 2 && !search && !tree) return null;
+      const values = example;
+      const extra = search ? ", " + (target ?? values.at(-1)) : tree ? ", 0" : "";
+      const call = name + "([" + values.join(", ") + "]" + extra + ")";
       const trace = simulate(source + "\n" + call);
       if (trace) return { ...trace, title: "Example call: " + call };
     }
@@ -166,9 +172,21 @@ export function replayFromAnswer(answer: string, prompt = ""): Trace | null {
   if (!code || code.length>8000) return null;
   try {
     const literal = prompt.match(/\[[^\[\]]*\]/)?.[0];
-    let example: unknown = [4, 2, 3];
+    let example: unknown = /def\s+binary_search\b/i.test(code) ? [1, 3, 5, 8, 12] : [4, 2, 3];
     if (literal) { try { example = JSON.parse(literal); } catch { example = undefined; } }
     const valid = Array.isArray(example) && example.length <= 16 && example.every(Number.isSafeInteger);
-    return simulate(code, valid && Array.isArray(example) ? example : undefined);
+    const target = prompt.match(/(?:target|finds?|search for)\s*=?\s*(-?\d+)/i);
+    return simulate(code, valid && Array.isArray(example) ? example : undefined, target ? Number(target[1]) : undefined);
   } catch { return null; }
+}
+
+export function replaysFromAnswer(answer: string, prompt = ""): Trace[] {
+  const blocks = answer.match(/^```(?:python|py)[ \t]*\r?\n[\s\S]*?^```[ \t]*\r?$/gm) ?? [];
+  return blocks.slice(0, 4).flatMap((block, index) => {
+    const trace = replayFromAnswer(block, prompt);
+    if (!trace) return [];
+    const tree = /(?:tree|traversal|preorder|inorder|postorder|heap)/i.test(block) &&
+      /2\s*\*\s*\w+\s*\+\s*1|\w+\s*\*\s*2\s*\+\s*1/.test(block);
+    return [{ ...trace, tree, title: blocks.length > 1 ? "Code " + (index + 1) + " · " + trace.title : trace.title }];
+  });
 }

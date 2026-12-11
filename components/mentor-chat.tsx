@@ -14,7 +14,7 @@ type Message = z.infer<typeof storedMessage>;
 type Chat = z.infer<typeof storedChat>;
 type Connection = { state: "checking" | "ready" | "offline" | "locked"; message: string; model?: string };
 import { TracePlayer } from "./trace-player";
-import { replayFromAnswer } from "@/lib/algorithm-trace";
+import { replaysFromAnswer } from "@/lib/algorithm-trace";
 const algorithmStarters = [
   { id: "sort", title: "Animate bubble sort", hint: "Compare and swap adjacent values.", icon: Code, prompt: "Write Python bubble sort and animate each comparison and swap for [4, 2, 3]." },
   { id: "search", title: "Trace binary search", hint: "Follow the midpoint.", icon: BracketsCurly, prompt: "Write Python binary search and trace how it finds 8 in [1, 3, 5, 8, 12]." },
@@ -176,7 +176,7 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
   const latest = active?.messages.at(-1);
   const answer = codespace && latest?.role === "assistant" && (latest.state === "complete" || latest.state === "streaming") ? splitApproach(latest.raw).answer : "";
   const prompt = active?.messages.at(-2)?.raw;
-  const trace = useMemo(() => replayFromAnswer(answer, prompt), [answer, prompt]);
+  const traces = useMemo(() => replaysFromAnswer(answer, prompt), [answer, prompt]);
   const replayHint = latest?.state === "error" ? "The reply failed. Retry the message to generate code for this replay."
     : busy ? "Waiting for a complete Python example..."
     : latest ? "This reply has no supported replay. Ask for a short Python loop with a small list and an example call."
@@ -187,7 +187,7 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
       {notice && <div className="chat-notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification">Dismiss</button></div>}
       {codespace && <div className="codespace-switch" role="group" aria-label="Codespace view">
         <button type="button" aria-pressed={pane === "chat"} onClick={() => setPane("chat")}>Chat &amp; code</button>
-        <button type="button" aria-pressed={pane === "replay"} onClick={() => setPane("replay")}>Replay{trace && <span className="replay-ready">Ready</span>}</button>
+        <button type="button" aria-pressed={pane === "replay"} onClick={() => setPane("replay")}>Replay{traces.length > 0 && <span className="replay-ready">Ready</span>}</button>
       </div>}
       <div data-pane={pane} className={codespace ? "codespace-screen" : "chat-screen"}><AIChat className={codespace ? "codespace-chat" : undefined} codespace={codespace}
         headerActions={<ScreenActions codespace={codespace} />}
@@ -218,7 +218,7 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
         }}
       />{codespace && <aside className="codespace-visual" aria-label="Algorithm replay">
         <header><h2>Algorithm replay</h2></header>
-        {trace ? <TracePlayer key={latest?.id} trace={trace} /> : <div className="replay-empty" role="status"><Code size={28} aria-hidden="true" /><h3>No replay yet</h3><p>{replayHint}</p></div>}
+        {traces.length ? traces.map((trace,index) => <TracePlayer key={latest?.id + ":" + index} trace={trace} />) : <div className="replay-empty" role="status"><Code size={28} aria-hidden="true" /><h3>No replay yet</h3><p>{replayHint}</p></div>}
       </aside>}</div>
     </>}
   </main>;
