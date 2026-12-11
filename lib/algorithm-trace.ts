@@ -234,7 +234,18 @@ export function replayFromAnswer(answer: string, prompt = ""): Trace | null {
     if (literal) { try { example = JSON.parse(literal); } catch { example = undefined; } }
     const valid = Array.isArray(example) && example.length <= 16 && example.every(Number.isSafeInteger);
     const target = prompt.match(/(?:target|finds?|search for)\s*=?\s*(-?\d+)/i);
-    return simulate(code, valid && Array.isArray(example) ? example : undefined, target ? Number(target[1]) : undefined);
+    const values = valid && Array.isArray(example) ? example : undefined;
+    const needle = target ? Number(target[1]) : undefined;
+    try {
+      const trace = simulate(code, values, needle);
+      if (trace) return trace;
+    } catch { /* The example driver may fail even when the function is traceable. */ }
+    const statements = children(parser.parse(code).topNode);
+    const defs = statements.filter(node => node.name === "FunctionDefinition");
+    if (!defs.length || defs.length === statements.length || !values) return null;
+    const functionsOnly = defs.map(node => code.slice(node.from,node.to)).join("\n");
+    const isolated = simulate(functionsOnly, values, needle);
+    return isolated ? { ...isolated, title: "Function only (" + isolated.title + "). Full example could not be replayed." } : null;
   } catch { return null; }
 }
 
