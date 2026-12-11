@@ -11,6 +11,7 @@ function integer(v: Value): number {
   if (typeof v !== "number" || !Number.isSafeInteger(v)) unsupported();
   return v;
 }
+function truth(v: Value) { return Array.isArray(v) ? v.length > 0 : Boolean(v); }
 function children(n: SyntaxNode) {
   const result: SyntaxNode[] = [];
   for (let c = n.firstChild; c; c = c.nextSibling) if (c.name !== "Comment") result.push(c);
@@ -27,7 +28,8 @@ function simulate(source: string, example?: number[], target?: number): Trace | 
   const tick = () => { if (--fuel < 0) unsupported(); };
   const text = (n: SyntaxNode) => source.slice(n.from, n.to);
   const snap = (n: SyntaxNode, arr: number[], indices: number[]) => {
-    if (frames.length >= 180 || arr.length > 16 || !arr.length) unsupported();
+    if (frames.length >= 180 || arr.length > 16) unsupported();
+    if (!arr.length) return;
     const line = source.slice(0, n.from).split("\n").length;
     frames.push({ caption: "Line " + line + " · " + text(n).trim(), values: arr.map(String), active: [...new Set(indices)] });
   };
@@ -55,9 +57,29 @@ function simulate(source: string, example?: number[], target?: number): Trace | 
         snap(n, arr, []); return arr;
       }
       case "MemberExpression": {
+        const slice = c[1]?.getChild("Slice");
+        if (slice) {
+          const arr = expr(c[0], env), parts = children(slice);
+          const colon = parts.findIndex(part => part.name === ":");
+          if (!Array.isArray(arr) || parts.filter(part => part.name === ":").length !== 1) unsupported();
+          const result = arr.slice(colon ? integer(expr(parts[0],env)) : 0, parts[colon+1] ? integer(expr(parts[colon+1],env)) : undefined);
+          snap(n,result,[]); return result;
+        }
         const [a,i] = slot(n, env); snap(n,a,[i]); return a[i];
       }
       case "BinaryExpression": {
+        const op = text(c[1]);
+        if (op === "and" || op === "or") {
+          const left = expr(c[0],env);
+          return truth(left) === (op === "and") ? expr(c[2],env) : left;
+        }
+        if (op === "+") {
+          const left = expr(c[0], env), right = expr(c[2], env);
+          if (Array.isArray(left) && Array.isArray(right)) {
+            const result = left.concat(right); snap(n,result,[]); return result;
+          }
+          return integer(integer(left) + integer(right));
+        }
         const reads: [number[], number][] = [];
         const operand = (node: SyntaxNode) => {
           if (node.name !== "MemberExpression" || c[1].name !== "CompareOp") return integer(expr(node, env));
@@ -78,6 +100,23 @@ function simulate(source: string, example?: number[], target?: number): Trace | 
         }
       }
       case "CallExpression": {
+        if (c[0].name === "MemberExpression") {
+          const [base, dot, property] = children(c[0]);
+          if (dot?.name !== "." || !property) unsupported();
+          const list = expr(base,env), args = children(c[1]).slice(1,-1);
+          if (!Array.isArray(list) || args.length > 1) unsupported();
+          const arg = args.length ? expr(args[0],env) : undefined;
+          if (text(property) === "pop") {
+            let i = arg === undefined ? -1 : integer(arg);
+            if (i < 0) i += list.length;
+            if (i < 0 || i >= list.length) unsupported();
+            snap(n,list,[i]); return list.splice(i,1)[0];
+          }
+          if (text(property) === "append") list.push(integer(arg));
+          else if (text(property) === "extend" && Array.isArray(arg)) list.push(...arg);
+          else unsupported();
+          snap(n,list,[]); return undefined;
+        }
         if (c[0].name !== "VariableName") unsupported();
         const fn = text(c[0]), args = children(c[1]).slice(1,-1).filter(x => x.name !== ",").map(x => expr(x,env));
         if (fn === "print") return undefined;
@@ -127,6 +166,12 @@ function simulate(source: string, example?: number[], target?: number): Trace | 
           for(const [a,indices] of writes) snap(n,a,indices);
           break;
         }
+        case "UpdateStatement": {
+          if (c[0].name !== "VariableName") unsupported();
+          const key = text(c[0]), old = integer(env.get(key)), delta = integer(expr(c[2],env));
+          if (!["+=", "-="].includes(text(c[1]))) unsupported();
+          env.set(key, integer(text(c[1]) === "+=" ? old + delta : old - delta)); break;
+        }
         case "ForStatement": {
           if(c.length!==5 || c[1].name!=="VariableName") unsupported();
           const seq=expr(c[3],env); if(!Array.isArray(seq)) unsupported();
@@ -135,11 +180,11 @@ function simulate(source: string, example?: number[], target?: number): Trace | 
         }
         case "WhileStatement":
           if(c.length!==3) unsupported();
-          while(integer(expr(c[1],env))) { tick(); const r=block(c[2],env); if(r)return r; } break;
+          while(truth(expr(c[1],env))) { tick(); const r=block(c[2],env); if(r)return r; } break;
         case "IfStatement":
           for(let i=0;i<c.length;) {
             const otherwise=c[i].name==="else";
-            if(otherwise || integer(expr(c[i+1],env))) {
+            if(otherwise || truth(expr(c[i+1],env))) {
               const r=block(c[i+(otherwise?1:2)],env); if(r)return r; break;
             }
             i+=3;
@@ -149,8 +194,8 @@ function simulate(source: string, example?: number[], target?: number): Trace | 
     }
   }
   block(root.topNode,new Map());
-  if (example && functions.size === 1 && children(root.topNode).length === 1) {
-    const [name, definition] = [...functions][0];
+  if (example && functions.size > 0 && children(root.topNode).every(node => node.name === "FunctionDefinition")) {
+    const [name, definition] = [...functions].find(([name]) => name === "merge_sort") ?? [...functions][0];
     const params = children(children(definition)[2]);
     const names = params.slice(1, -1).filter(node => node.name !== ",");
     if (names.every(node => node.name === "VariableName") && (names.length === 1 || names.length === 2)) {
