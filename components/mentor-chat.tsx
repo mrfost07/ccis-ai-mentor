@@ -89,16 +89,22 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
     const user: Message = { id: crypto.randomUUID(), role: "user", raw: text.trim(), at, state: "complete" };
     const assistant: Message = { id: replyId, role: "assistant", raw: "", at, state: "streaming" };
     setChats(current => current.map(chat => chat.id === chatId ? { ...chat, title: chat.messages.length ? chat.title : text.trim().slice(0, 65), updatedAt: at, messages: [...previous, user, assistant] } : chat));
-    // Keep only complete pairs. Failed/stopped turns stay visible but are not
-    // silently sent back to the model as if they were complete answers.
+    // Failed replies have no answer to send, but the student's next question
+    // can still refer to an unanswered question. Keep adjacent user turns together.
     const messages: { role: "user" | "assistant"; content: string }[] = [];
+    let pending: string[] = [];
+    const userContent = () => pending.join("\n\n").slice(-12_000);
     for (let i = 0; i < previous.length - 1; i += 2) {
       const question = previous[i], answer = previous[i + 1];
-      if (question.role === "user" && answer.role === "assistant" && answer.state === "complete" && answer.raw.trim()) {
-        messages.push({ role: "user", content: question.raw }, { role: "assistant", content: answer.raw });
+      if (question.role !== "user") continue;
+      if (pending.at(-1) !== question.raw) pending.push(question.raw);
+      if (answer.role === "assistant" && answer.state === "complete" && answer.raw.trim()) {
+        messages.push({ role: "user", content: userContent() }, { role: "assistant", content: answer.raw });
+        pending = [];
       }
     }
-    messages.push({ role: "user", content: user.raw });
+    if (pending.at(-1) !== user.raw) pending.push(user.raw);
+    messages.push({ role: "user", content: userContent() });
     let raw = "", reasoning = "", content = "", finished = false;
     let streamError: string | null = null;
     let completionTokens = 0, inputTokens = 0;
