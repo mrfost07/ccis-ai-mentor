@@ -2,6 +2,7 @@
 // Free to use. If it helps you, you can support it: https://ko-fi.com/yurigokoryan
 "use client";
 
+import { useImperativeHandle } from "react";
 import { Export, List, SidebarSimple, X } from "@phosphor-icons/react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -93,7 +94,8 @@ const defaultLabels: AIChatLabels = {
 export type AIChatProps = {
   data: AIChatData;
   status?: "idle" | "streaming";
-  onSend?: (text: string) => void;
+  insertDraft?: React.Ref<((prompt: string) => void) | null>;
+  onSend?: (text: string) => void | false;
   onStop?: () => void;
   onNewChat?: () => void;
   onSelectConversation?: (conversation: Conversation) => void;
@@ -125,6 +127,7 @@ export type AIChatProps = {
 export function AIChat({
   data,
   status = "idle",
+  insertDraft,
   onSend,
   onStop,
   onNewChat,
@@ -145,7 +148,12 @@ export function AIChat({
 }: AIChatProps) {
   const labels = { ...defaultLabels, ...labelOverrides };
   const { conversations, activeId, title, model, messages, followUps, starters } = data;
-  const [draft, setDraft] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const draft = drafts[activeId || ""] || "";
+  const setDraft = (value: React.SetStateAction<string>) => setDrafts(old => {
+    const key = activeId || "";
+    return { ...old, [key]: typeof value === "function" ? value(old[key] || "") : value };
+  });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [sidebarOwn, setSidebarOwn] = useState(defaultSidebarOpen);
   const sidebarOpen = sidebarOpenProp ?? sidebarOwn;
@@ -171,6 +179,7 @@ export function AIChat({
     setDraft(current => current.trim() ? current.trimEnd() + "\n\n" + prompt : prompt);
     requestAnimationFrame(() => dock.current?.querySelector("textarea")?.focus());
   }
+  useImperativeHandle(insertDraft, () => addToDraft);
   const [inset, setInset] = useState(140);
 
   // The thread keeps this much room free under its last message for the composer.
@@ -184,7 +193,7 @@ export function AIChat({
 
   const send = (text: string) => {
     if (!text.trim() || status === "streaming") return;
-    onSend?.(text.trim());
+    if (onSend?.(text.trim()) === false) return false;
     setDraft("");
   };
 
@@ -320,6 +329,7 @@ export function AIChat({
               </div>
             ) : (
               <ChatThread
+                key={activeId}
                 bare
                 data={{ messages }}
                 agentName={model}

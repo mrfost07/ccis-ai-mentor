@@ -3,8 +3,9 @@ import { workspaceFileSchema } from "./chat";
 export type WorkspaceFile = z.infer<typeof workspaceFileSchema>;
 export const workspaceSchema = z.array(workspaceFileSchema).max(4).refine(files => new Set(files.map(file => file.path)).size === files.length);
 
-export function previewDocument(files: WorkspaceFile[]) {
-  const source = files.find(file => file.path.endsWith(".html"))?.content;
+export function previewDocument(files: WorkspaceFile[], selected = "") {
+  const html = files.filter(file => file.path.endsWith(".html"));
+  const source = (html.find(file => file.path === selected) || html[0])?.content;
   if (!source) return "<!doctype html><html><body style='font:14px system-ui;color:#606774;padding:24px'>Add or apply an HTML file to preview it here.</body></html>";
   const doc = new DOMParser().parseFromString(source, "text/html");
   doc.querySelectorAll("script,iframe,object,embed,form,base,meta,link").forEach(node => node.remove());
@@ -22,7 +23,7 @@ export function previewDocument(files: WorkspaceFile[]) {
 
 // JavaScript executes only after the user clicks Run, inside a worker in an
 // opaque-origin sandboxed iframe. No model-generated code runs in the app realm.
-export function runJavaScript(code: string, report: (line: string, error: boolean) => void): () => void {
+export function runJavaScript(code: string, report: (line: string, error: boolean, done: boolean) => void): () => void {
   const frame = document.createElement("iframe"); frame.hidden = true; frame.sandbox.add("allow-scripts");
   const token = crypto.randomUUID(); let ended = false;
   const workerSource = `const print=(...args)=>postMessage({text:args.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch{return String(x)}}).join(' ').slice(0,4000)});console.log=console.info=console.warn=print;console.error=(...args)=>postMessage({text:args.map(String).join(' ').slice(0,4000),error:true});\ntry {\n${code}\n;postMessage({done:true});\n} catch(error) {postMessage({text:String(error),error:true});postMessage({done:true,failed:true})}`;
@@ -31,10 +32,24 @@ export function runJavaScript(code: string, report: (line: string, error: boolea
   const cleanup = () => { if (ended) return; ended = true; clearTimeout(timer); window.removeEventListener("message", receive); frame.remove(); };
   const receive = (event: MessageEvent) => {
     if (event.source !== frame.contentWindow || event.data?.token !== token) return;
-    if (event.data.text) report(String(event.data.text).slice(0, 4000), !!event.data.error);
-    if (event.data.done) { report(event.data.failed ? "Run failed." : "Run finished.", !!event.data.failed); cleanup(); }
+    if (event.data.text) report(String(event.data.text).slice(0, 4000), !!event.data.error, false);
+    if (event.data.done) { report(event.data.failed ? "Run failed." : "Run finished.", !!event.data.failed, true); cleanup(); }
   };
-  const timer = window.setTimeout(() => { report("Stopped after 2 seconds (browser execution limit).", true); cleanup(); }, 2000);
+  const timer = window.setTimeout(() => { report("Stopped after 2 seconds (browser execution limit).", true, true); cleanup(); }, 2000);
   window.addEventListener("message", receive); document.body.append(frame);
   return cleanup;
+}
+
+export function mergeFiles(files: WorkspaceFile[], incoming: WorkspaceFile[]) {
+  const replacements = new Map(incoming.map(file => [file.path, file]));
+  return [...files.map(file => replacements.get(file.path) ?? file),
+    ...incoming.filter(file => !files.some(old => old.path === file.path))];
+}
+
+export async function importFiles(files: WorkspaceFile[], picked: File[]) {
+  const backup = picked.length === 1 && /^ccis-workspace(?: \(\d+\))?\.json$/i.test(picked[0].name);
+  if (!picked.length || picked.length > 4 || picked.some(file => file.size > (backup ? 320000 : 48000))) throw new Error("Invalid size");
+  if (backup) return workspaceSchema.parse(JSON.parse(await picked[0].text()));
+  const incoming = await Promise.all(picked.map(async file => ({ path: file.name, content: await file.text() })));
+  return workspaceSchema.parse(mergeFiles(files, workspaceSchema.parse(incoming)));
 }

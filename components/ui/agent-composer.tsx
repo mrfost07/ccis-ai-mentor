@@ -46,7 +46,7 @@ export type AgentComposerProps = {
   /** Messages sent while the agent works. Pop the next one when a run ends. */
   queue?: ComposerQueued[];
   onQueueChange?: (queue: ComposerQueued[]) => void;
-  onSubmit?: (message: ComposerMessage) => void;
+  onSubmit?: (message: ComposerMessage) => void | false;
   onStop?: () => void;
   allowAttachments?: boolean;
   allowQueue?: boolean;
@@ -252,7 +252,7 @@ export function AgentComposer({
     if (streaming)
       setQueue([...queue, { id: `${id}-q${++seq.current}`, text: value.trim() }]);
     else {
-      onSubmit?.({ text: value.trim(), mode: showModes ? mode : "act", context, model });
+      if (onSubmit?.({ text: value.trim(), mode: showModes ? mode : "act", context, model }) === false) return;
       setContext([]);
     }
     setValue("");

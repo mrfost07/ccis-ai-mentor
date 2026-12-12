@@ -1,7 +1,7 @@
 "use client";
 import { requestVisitorCheck } from "@/lib/visitor-client";
 import { DownloadSimple, FloppyDisk, Play, UploadSimple } from "@phosphor-icons/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CodingAgent, type WorkTab } from "./ui/coding-agent";
 import type { ComposerMessage } from "./ui/agent-composer";
 import type { ThreadMessage } from "./ui/chat-thread";
@@ -9,8 +9,9 @@ import type { FileChange, HunkSelection } from "./ui/file-changes";
 import type { TerminalRun } from "./ui/terminal-output";
 import { Answer } from "./answer";
 import { ScreenActions } from "./navigation";
-import { decodeProposal, proposalSchema, SSEParser, workspaceFileSchema } from "@/lib/chat";
-import { previewDocument, runJavaScript, workspaceSchema, type WorkspaceFile } from "@/lib/workspace";
+import { decodeProposal, proposalSchema, workspaceFileSchema } from "@/lib/chat";
+import { conversation, InferenceError, requestReply } from "@/lib/inference-client";
+import { importFiles, mergeFiles, previewDocument, runJavaScript, workspaceSchema, type WorkspaceFile } from "@/lib/workspace";
 
 type Turn = { id: string; role: "user" | "assistant"; raw: string; at: string; complete?: boolean; error?: string };
 type Snapshot = { id: string; label: string; at: string; files: WorkspaceFile[]; changes: { path: string; additions: number; deletions: number }[] };
@@ -30,39 +31,62 @@ export function MentorWorkspace() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<WorkTab>("changes");
   const [notice, setNotice] = useState("Ask explains, Plan outlines, and Act drafts changes for you to review.");
-  const [online, setOnline] = useState(false);
+  const [online, setOnline] = useState<boolean | null>(null);
+  const [single, setSingle] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [warning, setWarning] = useState("");
+  const [retry, setRetry] = useState<ComposerMessage | null>(null);
+  const checkId = useRef(0);
   const [terminal, setTerminal] = useState<TerminalRun>({ command: "Browser JavaScript", cwd: "local workspace", lines: [{ text: "Click Run JavaScript to execute saved .js files. No shell, filesystem, or package installation is available.", stream: "info" }], status: "success" });
   const abort = useRef<AbortController | null>(null);
   const stopRun = useRef<(() => void) | null>(null);
   const upload = useRef<HTMLInputElement>(null);
   const started = useRef(0);
   const currentFile = files.find(file => file.path === selected);
-  const preview = useMemo(() => loaded ? previewDocument(files) : "", [files, loaded]);
+  const preview = useMemo(() => loaded ? previewDocument(files, selected) : "", [files, loaded, selected]);
 
+  const dirty = draft !== currentFile?.content;
+  const checkConnection = useCallback(async () => {
+    const id = ++checkId.current;
+    setOnline(null);
+    try {
+      const response = await fetch("/api/status", { signal: AbortSignal.timeout(10000), cache: "no-store" });
+      const data = await response.json();
+      if (id !== checkId.current) return;
+      requestVisitorCheck(data);
+      setOnline(data.state === "ready");
+      if (data.state === "locked") setWarning("Open Chat and enter the demo access code, then return here.");
+    } catch { if (id === checkId.current) setOnline(false); }
+  }, []);
+  useEffect(() => {
+    if (!dirty && !pending.length) return;
+    const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [dirty, pending.length]);
   useEffect(() => {
     let restored = initial;
     try { const parsed = workspaceSchema.safeParse(JSON.parse(localStorage.getItem("ccis-workspace-v1") || "null")); if (parsed.success && parsed.data.length) restored = parsed.data; } catch { /* Use the actual editable starter files. */ }
     setFiles(restored); setSelected(restored[0].path); setDraft(restored[0].content);
     setSnapshots([{ id: crypto.randomUUID(), label: "Workspace opened", at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), files: restored, changes: [] }]);
     setLoaded(true);
-    fetch("/api/status", { signal: AbortSignal.timeout(8000) }).then(response => response.json()).then(data => {
-      requestVisitorCheck(data);
-      setOnline(data.state === "ready");
-      if (data.state === "locked") setNotice("Open Chat and enter the demo access code, then return here.");
-    }).catch(() => setOnline(false));
+    void checkConnection();
     return () => { abort.current?.abort(); stopRun.current?.(); };
-  }, []);
+  }, [checkConnection]);
   useEffect(() => {
 
     if (!loaded) return;
     try { localStorage.setItem("ccis-workspace-v1", JSON.stringify(files)); } catch { setNotice("Browser storage is unavailable. Download your workspace to keep it."); }
   }, [files, loaded]);
 
-  function checkpoint(next: WorkspaceFile[], label: string) {
+  function checkpoint(next: WorkspaceFile[], label: string, focus = selected) {
+    setWarning("");
     const changes = next.filter(file => files.find(before => before.path === file.path)?.content !== file.content).map(file => ({ path: file.path, additions: file.content.split("\n").length, deletions: files.find(before => before.path === file.path)?.content.split("\n").length || 0 }));
+    for (const file of files) if (!next.some(item => item.path === file.path))
+      changes.push({ path: file.path, additions: 0, deletions: file.content.split("\n").length });
     setFiles(next); setPending([]);
     setSnapshots(current => [...current, { id: crypto.randomUUID(), label, at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), files: next, changes }].slice(-15));
-    const selection = next.find(file => file.path === selected) || next[0];
+    const selection = next.find(file => file.path === focus) || next[0];
     if (selection) { setSelected(selection.path); setDraft(selection.content); }
   }
   const changes: FileChange[] = pending.map(file => {
@@ -73,63 +97,59 @@ export function MentorWorkspace() {
   function apply(selection: HunkSelection) {
     const accepted = pending.filter(file => selection[file.path]?.includes("replacement"));
     if (!accepted.length) { setNotice("Keep at least one file change before applying."); return; }
-    const next = [...files.filter(file => !accepted.some(change => change.path === file.path)), ...accepted];
-    if (!workspaceSchema.safeParse(next).success) { setNotice("The workspace supports up to four small files. Remove an unused file first."); return; }
-    checkpoint(next, `Applied ${accepted.length} file change${accepted.length === 1 ? "" : "s"}`);
+    const next = mergeFiles(files, accepted);
+    if (!workspaceSchema.safeParse(next).success) { setNotice("The workspace supports up to four small files. Select fewer changes, or discard and remove an unused file."); return; }
+    checkpoint(next, `Applied ${accepted.length} file change${accepted.length === 1 ? "" : "s"}`, accepted[0].path);
     setNotice("Changes applied to this browser workspace. Run JavaScript or open Preview to check them.");
   }
 
-  async function send(message: ComposerMessage) {
-    if (abort.current) return;
-    if (currentFile && draft !== currentFile.content) { setNotice("Save your current file before asking the agent to change it."); return; }
-    const controller = new AbortController(); abort.current = controller; started.current = Date.now(); setBusy(true); setPending([]);
+  function submit(message: ComposerMessage, again = false) {
+    const reason = importing ? "Wait for the import to finish." : pending.length ? "Review and apply or discard the proposed changes in Changes before sending another request."
+      : dirty ? "Save or undo your file edits in Changes before sending."
+      : message.text.length > 12000 ? "Shorten your request to 12,000 characters." : "";
+    if (reason) { setWarning(reason); return false; }
+    if (abort.current) return false;
+    void send(message, again);
+  }
+  async function send(message: ComposerMessage, again: boolean) {
+    checkId.current++; setOnline(value => value ?? false);
+    setWarning(""); setRetry(null);
+    const controller = new AbortController(); abort.current = controller; started.current = Date.now(); setBusy(true);
     const replyId = crypto.randomUUID(), at = new Date().toISOString();
     const user: Turn = { id: crypto.randomUUID(), role: "user", raw: message.text, at, complete: true };
-    setTurns(current => [...current, user, { id: replyId, role: "assistant", raw: "", at }]);
-    const messages: { role: "user" | "assistant"; content: string }[] = [];
-    for (let i = 0; i < turns.length - 1; i += 2) {
-      const question = turns[i], answer = turns[i + 1];
-      if (answer.complete && !answer.error && answer.raw) messages.push({ role: "user", content: question.raw }, { role: "assistant", content: answer.raw });
-    }
-    messages.push({ role: "user", content: message.text });
-    let raw = "", finished = false, limited = false, failure = "";
+    const previous = again ? turns.slice(0, -2) : turns;
+    setTurns([...previous, user, { id: replyId, role: "assistant", raw: "", at }]);
+    const history = conversation(single ? [] : previous, message.text);
+    let raw = "";
     try {
-      const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
-        body: JSON.stringify({ messages: messages.slice(-9), workspace: files, mode: message.mode, approach: false }) });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        requestVisitorCheck(body);
-        throw new Error(body.error || "The model could not respond.");
-      }
-      if (!response.body) throw new Error("No response stream.");
-      const parser = new SSEParser(event => {
-        if (event.data === "[DONE]") { finished = true; return; }
-        const body = JSON.parse(event.data);
-        if (body.error) { failure = typeof body.error === "string" ? body.error : "Inference failed."; return; }
-        if (event.event === "meta") return;
-        for (const choice of body.choices || []) {
-          raw += choice.delta?.content || "";
-          if (choice.finish_reason) finished = true;
-          limited ||= choice.finish_reason === "length";
-        }
-        if (message.mode !== "act") setTurns(current => current.map(turn => turn.id === replyId ? { ...turn, raw } : turn));
+      const result = await requestReply({ messages: history.messages, workspace: single && currentFile ? [currentFile] : files,
+        mode: message.mode, approach: false }, controller.signal, text => {
+        if (message.mode === "act") return;
+        raw = text;
+        setTurns(current => current.map(turn => turn.id === replyId ? { ...turn, raw: text } : turn));
       });
-      const reader = response.body.getReader(), decoder = new TextDecoder();
-      try { while (true) { const part = await reader.read(); if (part.done) break; parser.push(decoder.decode(part.value, { stream: true })); } parser.push(decoder.decode()); parser.finish(); }
-      finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
-      if (failure) throw new Error(failure);
-      if (!finished || !raw.trim()) throw new Error("The reply did not finish. Try a smaller request.");
+      raw = result.raw;
+      const limited = result.limited;
+      setOnline(true);
       if (message.mode === "act") {
         if (limited) throw new Error("The proposed change exceeded the model's reply limit. Ask for one smaller file change.");
         let decoded: unknown; try { decoded = decodeProposal(raw); } catch { throw new Error("The model did not return valid file changes. Try one small change to one file."); }
         const proposal = proposalSchema.safeParse(decoded);
         if (!proposal.success) throw new Error("The proposed file changes were invalid. No files were changed.");
-        setPending(proposal.data.files); setTab("changes");
+        if (single && proposal.data.files.some(file => file.path !== selected))
+          throw new Error("The proposal touched a different file. Retry or uncheck selected file only.");
+        const edits = proposal.data.files.filter(file => !files.some(old => old.path === file.path && old.content === file.content));
+        if (!edits.length) throw new Error("The agent returned identical files. Try describing one specific change.");
+        if (!edits.some(edit => files.length < 4 || files.some(old => old.path === edit.path)))
+          throw new Error("No space for new files. Remove one file or request a change to an existing file.");
+        setPending(edits); setTab("changes");
         raw = proposal.data.summary + "\n\nReview the proposed changes, then click Apply to update your browser workspace.";
         setNotice("Changes are ready for review. Your files have not changed yet.");
-      } else setNotice(message.mode === "plan" ? "Plan ready. Switch to Act to request a small implementation." : "Answer ready.");
-      setTurns(current => current.map(turn => turn.id === replyId ? { ...turn, raw, complete: true } : turn)); setOnline(true);
+      } else setNotice(limited ? "Answer reached the reply limit. Ask the agent to continue." : message.mode === "plan" ? "Plan ready. Switch to Act to request a small implementation." : "Answer ready.");
+      setTurns(current => current.map(turn => turn.id === replyId ? { ...turn, raw, complete: true } : turn));
     } catch (error) {
+      setRetry(message);
+      if (error instanceof InferenceError && (error.status >= 500 || error.status === 401)) setOnline(false);
       const text = controller.signal.aborted ? "Stopped. No file changes were applied." : error instanceof Error ? error.message : "The request failed.";
       setTurns(current => current.map(turn => turn.id === replyId ? { ...turn, raw: message.mode === "act" ? "" : raw, error: text } : turn)); setNotice(text);
     } finally { abort.current = null; setBusy(false); }
@@ -140,11 +160,11 @@ export function MentorWorkspace() {
     const code = files.filter(file => file.path.endsWith(".js")).map(file => file.content).join("\n;\n");
     if (!code.trim()) { setNotice("Import or create a .js file to run browser JavaScript."); return; }
     stopRun.current?.(); setTab("terminal");
-    setTerminal({ command: "Run saved .js files in browser worker", cwd: "isolated browser workspace", lines: [], status: "running" });
+    setTerminal({ command: "Run saved JavaScript", cwd: "isolated browser workspace", lines: [], status: "running" });
     const began = performance.now(); let failed = false;
-    stopRun.current = runJavaScript(code, (text, error) => {
+    stopRun.current = runJavaScript(code, (text, error, done) => {
       failed ||= error;
-      const done = text === "Run finished." || text === "Run failed." || text.startsWith("Stopped after");
+
       setTerminal(current => ({ ...current, lines: [...current.lines, { text, stream: error ? "stderr" : "stdout" }], ...(done ? { status: failed ? "failed" : "success", exitCode: failed ? 1 : 0, durationMs: performance.now() - began } : {}) }));
     });
   }
@@ -153,39 +173,53 @@ export function MentorWorkspace() {
     const link = document.createElement("a"); link.href = url; link.download = "ccis-workspace.json"; link.click(); URL.revokeObjectURL(url);
   }
   const thread: ThreadMessage[] = turns.map(turn => ({ id: turn.id, role: turn.role, at: turn.at, streaming: busy && turn.id === turns.at(-1)?.id,
-    content: turn.role === "user" ? <div className="user-message">{turn.raw}</div> : <><Answer raw={turn.raw} streaming={busy && turn.id === turns.at(-1)?.id} />{turn.error && <p className="reply-error" role="alert">{turn.error}</p>}</> }));
+    content: turn.role === "user" ? <div className="user-message">{turn.raw}</div> : <><Answer raw={turn.raw} streaming={busy && turn.id === turns.at(-1)?.id} />{turn.error && <p className="reply-error" role="alert">{turn.error}</p>}{turn.error && retry && turn.id === turns.at(-1)?.id && <button className="text-button" disabled={busy} onClick={() => submit(retry, true)}>Retry request</button>}</> }));
 
 const workControls = <div className="work-controls">
-    <div className="workspace-toolbar"><span className="workspace-label">Browser workspace · {online ? "Model connected" : "Model offline"}</span><div>
-      <button disabled={busy} onClick={() => upload.current?.click()}><UploadSimple size={15} />Import files</button>
-      <button onClick={download}><DownloadSimple size={15} />Download</button>
+    <fieldset disabled={importing} className="workspace-files"><div className="workspace-toolbar"><button type="button" disabled={busy || online === null} onClick={checkConnection} title="Reconnect to model" aria-label="Reconnect to model"><span className={"connection-status " + (online ? "ready" : "offline")}><span className="status-dot" />{online === null ? "Connecting…" : online ? "Connected" : "Offline"}</span> ↻</button><div>
+      <button disabled={busy || dirty || !!pending.length} onClick={() => upload.current?.click()}><UploadSimple size={15} />Import files</button>
+      <button disabled={dirty} onClick={download}><DownloadSimple size={15} />Download</button>
       <button onClick={run}><Play size={15} />Run JavaScript</button>
     </div><input ref={upload} type="file" multiple hidden accept=".html,.css,.js,.json,.md,.txt,.py,.ts,.tsx,.jsx" onChange={async event => {
       const picked = [...(event.target.files || [])]; event.target.value = "";
+      if (!picked.length) return;
+      setImporting(true);
       try {
-        if (picked.some(file => file.size > 24_000)) throw new Error("Keep each imported file under 24 KB.");
-        let next: WorkspaceFile[];
-        if (picked.length === 1 && picked[0].name === "ccis-workspace.json") next = workspaceSchema.parse(JSON.parse(await picked[0].text()));
-        else { const incoming = await Promise.all(picked.map(async file => workspaceFileSchema.parse({ path: file.name, content: await file.text() }))); next = workspaceSchema.parse([...files.filter(file => !incoming.some(item => item.path === file.path)), ...incoming]); }
+        const next = await importFiles(files, picked);
         if (!next.length) throw new Error("Import at least one file."); checkpoint(next, "Imported files"); setNotice("Files imported into this browser. They are sent to the model only when you ask a question.");
       } catch { setNotice("Import failed. Use up to four supported files, each under 12,000 characters, or a downloaded ccis-workspace.json."); }
+      finally { setImporting(false); }
     }} /></div>
     <div className="workspace-editor"><label htmlFor="workspace-file">File</label><select id="workspace-file" disabled={busy} value={selected} onChange={event => { if (draft !== currentFile?.content) { setNotice("Save the current file before switching files."); return; } const file = files.find(item => item.path === event.target.value)!; setSelected(file.path); setDraft(file.content); }}>{files.map(file => <option key={file.path}>{file.path}</option>)}</select>
       <button disabled={busy || draft === currentFile?.content} onClick={() => { if (draft.length > 12_000) { setNotice("Keep each file under 12,000 characters."); return; } checkpoint(files.map(file => file.path === selected ? { ...file, content: draft } : file), `Saved ${selected}`); setNotice("File saved in the browser workspace."); }}><FloppyDisk size={15} />Save file</button>
-      <details><summary>Edit file</summary><textarea aria-label={`Edit ${selected}`} spellCheck={false} disabled={busy} value={draft} onChange={event => setDraft(event.target.value)} /></details>
+      {dirty && <button disabled={busy} onClick={() => { setDraft(currentFile?.content || ""); setWarning(""); }}>Undo edits</button>}
+      <button disabled={busy || dirty || !!pending.length || files.length >= 4} onClick={() => {
+        const path = window.prompt("New file name, including extension")?.trim();
+        if (!path) return;
+        const next = workspaceSchema.safeParse([...files, { path, content: "" }]);
+        if (!workspaceFileSchema.safeParse({ path, content: "" }).success || !next.success) { setNotice("Use a unique file name with a supported extension, such as style.css."); return; }
+        checkpoint(next.data, "Created " + path, path); setNotice("File created. Open Edit file to add content.");
+      }}>New file</button>
+      <button disabled={busy || dirty || !!pending.length || files.length <= 1} onClick={() => {
+        if (!window.confirm("Remove " + selected + " from this workspace?")) return;
+        checkpoint(files.filter(file => file.path !== selected), "Removed " + selected); setNotice("File removed. Use checkpoints to restore it.");
+      }}>Remove</button>
+      <details><summary>Edit file</summary><textarea aria-label={`Edit ${selected}`} spellCheck={false} disabled={busy || !!pending.length} value={draft} onChange={event => setDraft(event.target.value)} /></details>
     </div>
-    <p className="workspace-notice" role="status">{notice}</p>
+    <label className="workspace-scope"><input type="checkbox" checked={single} disabled={busy || !!pending.length} onChange={event => setSingle(event.target.checked)} />{single ? "Only " + selected + " · fresh request without chat history" : "Send selected file only"}</label>
+    </fieldset><p className="workspace-notice" role="status">{importing ? "Importing files…" : notice}</p>
   </div>;
 
   if (!loaded) return <main className="loading-screen">Opening workspace…</main>;
   return <main className="mentor-app workspace-app">
-    <div className="chat-screen"><CodingAgent headerActions={<ScreenActions workspace />} workControls={workControls} chatIntro={compose => <div className="agent-intro"><span className="assistant-logo"><img src="/codehub-mark.png" width="22" height="19" alt="CodeHub" /></span><h3>Work with your code</h3><p>Start with the files in this workspace, or import your own.</p><div className="agent-starters">
+    {warning && <div className="chat-notice" role="alert">{warning}<button onClick={() => setWarning("")}>Dismiss</button></div>}
+    <div className="chat-screen"><CodingAgent headerActions={<ScreenActions workspace unsaved={dirty || pending.length > 0 || busy} />} workControls={workControls} chatIntro={compose => <div className="agent-intro"><span className="assistant-logo"><img src="/codehub-mark.png" width="22" height="19" alt="CodeHub" /></span><h3>Work with your code</h3><p>Start with the files in this workspace, or import your own.</p><div className="agent-starters">
         <button onClick={() => compose("ask", "Walk me through the files in this workspace. Where does the page start?")}>Explain my files ↗</button>
         <button onClick={() => compose("plan", "Help me plan one improvement to the page. Break it into steps I can test.")}>Plan a change ↗</button>
         <button onClick={() => compose("act", "Draft an accessibility improvement for the current page that I can review before applying.")}>Draft an improvement ↗</button>
-      </div></div>} status={busy ? "streaming" : "idle"} tab={tab} onTabChange={setTab} onSend={message => void send(message)} onStop={() => abort.current?.abort()}
-      onApply={apply} onDiscard={() => { setPending([]); setNotice("Proposed changes discarded. Saved files are unchanged."); }}
-      onRestore={checkpointItem => { if (busy) return; const index = snapshots.findIndex(item => item.id === checkpointItem.id); const snapshot = snapshots[index]; if (snapshot) { setFiles(snapshot.files); setSnapshots(current => current.slice(0, index + 1)); setPending([]); setSelected(snapshot.files[0].path); setDraft(snapshot.files[0].content); setNotice("Browser workspace restored."); } }}
+      </div></div>} status={busy ? "streaming" : "idle"} tab={tab} onTabChange={setTab} onSend={message => submit(message)} onStop={() => abort.current?.abort()}
+      onApply={apply} onDiscard={() => { setWarning(""); setPending([]); setNotice("Proposed changes discarded. Saved files are unchanged."); }}
+      onRestore={checkpointItem => { if (busy || dirty || pending.length || importing) { setNotice("Finish your request, save edits and resolve proposals before restoring."); return; } const index = snapshots.findIndex(item => item.id === checkpointItem.id); const snapshot = snapshots[index]; if (snapshot) { setFiles(snapshot.files); setSnapshots(current => current.slice(0, index + 1)); setPending([]); setSelected(snapshot.files[0].path); setDraft(snapshot.files[0].content); setNotice("Browser workspace restored."); } }}
       labels={{ noChanges: "Act drafts small file changes here. Review them before applying.", askForChange: "Ask about your files, plan a change, or build something small…", panes: { chat: "Chat", changes: "Changes", terminal: "Console", preview: "Preview" }, composer: { working: "Drafting…", followUp: "Write your next request…", shortcuts: "" } }}
       data={{ title: "Coding agent", repo: "Browser workspace", branch: "local workspace", model: "AI Mentor", user: { name: "You" }, messages: thread,
         activity: busy ? { label: "Waiting for AI Mentor", startedAt: started.current, status: "working" } : undefined,

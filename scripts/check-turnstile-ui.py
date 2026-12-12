@@ -8,7 +8,7 @@ BASE=os.environ.get("CCIS_TEST_URL","http://127.0.0.1:3000")
 SDK="""window.turnstile={render(el,options){window.__turnstileOptions=options;el.innerHTML='<div style="min-height:65px;display:flex;align-items:center;gap:12px;background:#202020;color:#eee;padding:12px;font:14px system-ui;border:1px solid #666;border-radius:3px"><input type="checkbox" aria-label="Test visitor check">Verify you are human<span style="margin-left:auto;font-size:10px">CLOUDFLARE</span></div>';el.querySelector('input').onchange=()=>options.callback('ui-test-token');return 'test-widget'},remove(){}};"""
 
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path=r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",headless=True,args=["--disable-gpu"])
+    browser=p.chromium.launch(executable_path=os.getenv("CCIS_TEST_BROWSER"),headless=True,args=["--disable-gpu"])
     context=browser.new_context(viewport={"width":1440,"height":950})
     page=context.new_page();errors=[];fail_next=[False];posts=[]
     page.on("pageerror",lambda e:errors.append(str(e)))

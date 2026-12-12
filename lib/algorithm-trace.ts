@@ -1,7 +1,7 @@
 import { parser } from "@lezer/python";
 import type { SyntaxNode } from "@lezer/common";
 
-export type Frame = { caption: string; values: string[]; active: number[] };
+export type Frame = { caption: string; values: string[]; active: number[]; detail?: string };
 export type Trace = { title: string; tree?: boolean; frames: Frame[] };
 type Value = number | number[] | undefined;
 type Scope = Map<string, Value>;
@@ -90,6 +90,10 @@ function simulate(source: string, example?: number[], target?: number): Trace | 
         const a = operand(c[0]), b = operand(c[2]);
         for (const arr of new Set(reads.map(([list]) => list))) {
           snap(n, arr, reads.filter(([list]) => list === arr).map(([, index]) => index));
+          const comparison: Record<string, boolean> = {
+            "<": a < b, ">": a > b, "==": a === b, "!=": a !== b, "<=": a <= b, ">=": a >= b,
+          };
+          if (op in comparison) frames[frames.length - 1].detail = a + " " + op + " " + b + " → " + (comparison[op] ? "True" : "False");
         }
         switch (text(c[1])) {
           case "+": return integer(a+b); case "-": return integer(a-b);
@@ -148,7 +152,13 @@ function simulate(source: string, example?: number[], target?: number): Trace | 
         if (names.length !== args.length || names.some(x=>x.name !== "VariableName")) unsupported();
         const local = new Map(names.map((x,i)=>[text(x),args[i]]));
         const result = block(body, local);
-        depth--; return result?.value;
+        depth--;
+        if (depth === 0 && result?.value !== undefined && frames.length) {
+          const last = frames[frames.length - 1];
+          const value = Array.isArray(result.value) ? "[" + result.value.join(", ") + "]" : result.value;
+          last.detail = (last.detail ? last.detail + "  ·  " : "") + fn + " returned " + value;
+        }
+        return result?.value;
       }
       default: return unsupported();
     }
@@ -208,7 +218,7 @@ function simulate(source: string, example?: number[], target?: number): Trace | 
   }
   block(root.topNode,new Map());
   if (example && functions.size > 0 && children(root.topNode).every(node => node.name === "FunctionDefinition")) {
-    const [name, definition] = [...functions].find(([name]) => name === "merge_sort") ?? [...functions][0];
+    const [name, definition] = [...functions].find(([name]) => /^merge_?sort$/i.test(name)) ?? [...functions][0];
     const params = children(children(definition)[2]);
     const names = params.slice(1, -1).filter(node => node.name !== ",");
     if (names.every(node => node.name === "VariableName") && (names.length === 1 || names.length === 2)) {
@@ -225,15 +235,29 @@ function simulate(source: string, example?: number[], target?: number): Trace | 
   return frames.length>=2 ? {title:"Python execution trace",frames} : null;
 }
 
+export function pythonExamples(answer: string) {
+  const blocks = answer.matchAll(/^ {0,3}`{3}([^\n`]*?)\r?\n([\s\S]*?)^ {0,3}`{3}[ \t]*\r?$/gm);
+  const results: string[] = [];
+  for (const [, label, code] of blocks) {
+    if (!/^(?:py|python3?)?$/i.test(label.trim()) || code.length > 8000) continue;
+    results.push(code);
+    if (results.length === 4) break;
+  }
+  return results;
+}
+
 export function replayFromAnswer(answer: string, prompt = ""): Trace | null {
-  const code = /^`{3}(?:python|py)[ \t]*\r?\n([\s\S]*?)^`{3}[ \t]*\r?$/m.exec(answer)?.[1];
+  return traceExample(pythonExamples(answer)[0], prompt);
+}
+
+function traceExample(code: string | undefined, prompt: string): Trace | null {
   if (!code || code.length>8000) return null;
   try {
     const literal = prompt.match(/\[[^\[\]]*\]/)?.[0];
-    let example: unknown = /def\s+binary_search\b/i.test(code) ? [1, 3, 5, 8, 12] : [4, 2, 3];
+    let example: unknown = /def\s+binary_?search\b/i.test(code) ? [1, 3, 5, 8, 12] : [4, 2, 3];
     if (literal) { try { example = JSON.parse(literal); } catch { example = undefined; } }
     const valid = Array.isArray(example) && example.length <= 16 && example.every(Number.isSafeInteger);
-    const target = prompt.match(/(?:target|finds?|search for)\s*=?\s*(-?\d+)/i);
+    const target = prompt.match(/(?:target|finds?|search for)\s*(?:is|=|:)?\s*(-?\d+)/i);
     const values = valid && Array.isArray(example) ? example : undefined;
     const needle = target ? Number(target[1]) : undefined;
     try {
@@ -250,9 +274,9 @@ export function replayFromAnswer(answer: string, prompt = ""): Trace | null {
 }
 
 export function replaysFromAnswer(answer: string, prompt = ""): Trace[] {
-  const blocks = answer.match(/^```(?:python|py)[ \t]*\r?\n[\s\S]*?^```[ \t]*\r?$/gm) ?? [];
-  return blocks.slice(0, 4).flatMap((block, index) => {
-    const trace = replayFromAnswer(block, prompt);
+  const blocks = pythonExamples(answer);
+  return blocks.flatMap((block, index) => {
+    const trace = traceExample(block, prompt);
     if (!trace) return [];
     const tree = /(?:tree|traversal|preorder|inorder|postorder|heap)/i.test(block) &&
       /2\s*\*\s*\w+\s*\+\s*1|\w+\s*\*\s*2\s*\+\s*1/.test(block);

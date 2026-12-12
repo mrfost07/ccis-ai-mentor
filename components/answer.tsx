@@ -1,6 +1,6 @@
 "use client";
 import { Check, Copy } from "@phosphor-icons/react";
-import { isValidElement, useRef, useState } from "react";
+import { memo, isValidElement, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { splitApproach } from "@/lib/chat";
@@ -21,10 +21,10 @@ function Markdown({ text }: { text: string }) {
     img: ({ alt }) => <span>[Image: {alt || "not loaded"}]</span>,
   }}>{text}</ReactMarkdown>;
 }
-export function Answer({ raw, streaming }: { raw: string; streaming?: boolean }) {
+export const Answer = memo(function Answer({ raw, streaming }: { raw: string; streaming?: boolean }) {
   const { approach, answer } = splitApproach(raw);
   return <div className="mentor-markdown">
     {approach && <details className="approach"><summary>Thinking{streaming && !answer ? " · generating" : ""}</summary><div><Markdown text={approach} /><small>Generated approach summary; it may contain mistakes.</small></div></details>}
     {answer ? <Markdown text={answer} /> : streaming && !approach ? <span className="waiting-text">Waiting for the model<span aria-hidden="true">…</span></span> : null}
   </div>;
-}
+});

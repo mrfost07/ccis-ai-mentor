@@ -72,7 +72,7 @@ export type CodingAgentProps = {
   /** Controls the work panel tab. */
   tab?: WorkTab;
   onTabChange?: (tab: WorkTab) => void;
-  onSend?: (message: ComposerMessage) => void;
+  onSend?: (message: ComposerMessage) => void | false;
   onStop?: () => void;
   onApply?: (selection: HunkSelection) => void;
   onDiscard?: () => void;
@@ -276,58 +276,34 @@ export function CodingAgent({
             )}
           </header>
 
-          {wide ? (
-            <div className="flex min-h-0 flex-1 gap-1.5 px-1.5 pb-1.5">
-              <motion.div
-                initial={false}
-                animate={{
-                  width: layout === "split" ? "44%" : layout === "chat" ? "100%" : "0%",
-                }}
-                transition={instant ? noMotion : { duration: 0.32, ease: EASE_IN_OUT }}
-                inert={!chatShown}
-                aria-hidden={!chatShown || undefined}
-                className="min-w-0 shrink-0 overflow-hidden"
-              >
-                <div className="h-full min-w-[22rem]">{chat}</div>
-              </motion.div>
-              <div
-                inert={!workShown}
-                aria-hidden={!workShown || undefined}
-                className="min-w-0 flex-1 overflow-hidden"
-              >
-                <div className="h-full min-w-[26rem]">
-                  <WorkPanel
-                    workControls={workControls}
-                    data={data}
-                    tab={tab}
-                    onTabChange={setTab}
-                    changes={changes}
-                    onApply={onApply}
-                    onDiscard={onDiscard}
-                    applying={applying}
-                    onRestore={onRestore}
-                  />
-                </div>
-              </div>
+          <div className="flex min-h-0 flex-1 gap-1.5 px-1.5 pb-1.5">
+            <motion.div
+              initial={false}
+              animate={{ width: !wide ? "100%" : layout === "split" ? "44%" : layout === "chat" ? "100%" : "0%" }}
+              transition={!wide || instant ? noMotion : { duration: 0.32, ease: EASE_IN_OUT }}
+              hidden={!wide && pane !== "chat"}
+              inert={wide && !chatShown}
+              aria-hidden={wide && !chatShown || undefined}
+              className="min-w-0 shrink-0 overflow-hidden"
+            >
+              <div className="h-full">{chat}</div>
+            </motion.div>
+            <div hidden={!wide && pane === "chat"} inert={wide && !workShown}
+              aria-hidden={wide && !workShown || undefined}
+              className="min-w-0 flex-1 overflow-hidden">
+              <WorkPanel
+                workControls={workControls}
+                data={data}
+                tab={wide || pane === "chat" ? tab : pane}
+                onTabChange={wide ? setTab : undefined}
+                changes={changes}
+                onApply={onApply}
+                onDiscard={onDiscard}
+                applying={applying}
+                onRestore={onRestore}
+              />
             </div>
-          ) : (
-            <div className="min-h-0 flex-1 px-1.5 pb-1.5">
-              {pane === "chat" ? (
-                chat
-              ) : (
-                <WorkPanel
-                  workControls={workControls}
-                  data={data}
-                  tab={pane}
-                  changes={changes}
-                  onApply={onApply}
-                  onDiscard={onDiscard}
-                  applying={applying}
-                  onRestore={onRestore}
-                />
-              )}
-            </div>
-          )}
+          </div>
         </div>
       </MotionConfig>
     </LabelsContext.Provider>
@@ -433,7 +409,7 @@ function ChatColumn({
             onModeChange={setMode}
             status={status}
             onSubmit={(message) => {
-              onSend?.(message);
+              if (onSend?.(message) === false) return false;
               setDraft("");
             }}
             onStop={onStop}

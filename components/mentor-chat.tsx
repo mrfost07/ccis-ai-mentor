@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { AIChat } from "@/components/ui/ai-chat";
 import { Answer } from "./answer";
-import { SSEParser, splitApproach } from "@/lib/chat";
+import { conversation, InferenceError, requestReply } from "@/lib/inference-client";
+import { splitApproach } from "@/lib/chat";
 import { ScreenActions, SidebarNavigation } from "./navigation";
 import { requestVisitorCheck } from "@/lib/visitor-client";
 
@@ -14,9 +15,11 @@ type Message = z.infer<typeof storedMessage>;
 type Chat = z.infer<typeof storedChat>;
 type Connection = { state: "checking" | "ready" | "offline" | "locked"; message: string; model?: string };
 import { TracePlayer } from "./trace-player";
-import { replaysFromAnswer } from "@/lib/algorithm-trace";
+import { replaysFromAnswer, pythonExamples } from "@/lib/algorithm-trace";
 const algorithmStarters = [
   { id: "sort", title: "Animate bubble sort", hint: "Compare and swap adjacent values.", icon: Code, prompt: "Write Python bubble sort and animate each comparison and swap for [4, 2, 3]." },
+  { id: "merge", title: "Watch merge sort", hint: "Split a list and merge its halves.", icon: Code, prompt: "Show Python merge sort on [6, 2, 8, 3] with a replay and explain how the halves merge." },
+  { id: "tree", title: "Traverse a tree", hint: "Visit nodes in preorder.", icon: BracketsCurly, prompt: "Write a Python preorder tree traversal using [8, 4, 12, 2, 6, 10, 14] in level order. Show each visit." },
   { id: "search", title: "Trace binary search", hint: "Follow the midpoint.", icon: BracketsCurly, prompt: "Write Python binary search and trace how it finds 8 in [1, 3, 5, 8, 12]." },
 ];
 const starters = [
@@ -41,24 +44,29 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
   const [code, setCode] = useState("");
   const [unlocking, setUnlocking] = useState(false);
   const abort = useRef<AbortController | null>(null);
+  const checkId = useRef(0);
+  const [replayId, setReplayId] = useState("");
+  const insertDraft = useRef<((prompt: string) => void) | null>(null);
+  const replayPanel = useRef<HTMLElement>(null);
   const active = chats.find(chat => chat.id === activeId);
 
   const checkConnection = useCallback(async () => {
+    const id = ++checkId.current;
     setConnection(previous => ({ ...previous, state: "checking", message: "Checking model connection…" }));
     try {
       const response = await fetch("/api/status", { cache: "no-store", signal: AbortSignal.timeout(8000) });
       if (!response.ok) { requestVisitorCheck(await response.json().catch(() => ({}))); throw new Error(); }
       const data = await response.json();
       if (!["ready", "offline", "locked"].includes(data.state)) throw new Error();
-      setConnection(data);
-    } catch { setConnection({ state: "offline", message: "Connection check failed. Try reconnecting." }); }
+      if (id === checkId.current) setConnection(data);
+    } catch { if (id === checkId.current) setConnection({ state: "offline", message: "Connection check failed. Try reconnecting." }); }
   }, []);
 
   useEffect(() => {
     let restored: Chat[] = [];
     try {
-      const result = z.array(storedChat).max(30).safeParse(JSON.parse(localStorage.getItem(storage) || "[]"));
-      if (result.success) restored = result.data.map(chat => ({ ...chat, messages: chat.messages.map(message => message.state === "streaming" ? { ...message, state: "stopped" } : message) }));
+      const result = z.array(z.unknown()).safeParse(JSON.parse(localStorage.getItem(storage) || "[]"));
+      if (result.success) restored = result.data.slice(0, 30).flatMap(value => { const item = storedChat.safeParse(value); return item.success ? [item.data] : []; }).map(chat => ({ ...chat, messages: chat.messages.map(message => message.state === "streaming" ? { ...message, state: "stopped" } : message) }));
     } catch { /* Storage can be disabled or contain an older format. */ }
     if (!restored.length) restored = [createChat()];
     setChats(restored); setActiveId(restored[0].id); setLoaded(true);
@@ -68,9 +76,17 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
 
   useEffect(() => {
     if (!loaded) return;
+    const save = () => {
     try { localStorage.setItem(storage, JSON.stringify(chats.slice(0, 30).map(chat => ({ ...chat, messages: chat.messages.slice(-300) })))); }
     catch { setNotice("Browser storage is full or unavailable. Export this chat to keep a copy."); }
-  }, [chats, loaded, storage]);
+    };
+    if (!busy) { save(); return; }
+    // Save the outgoing turn immediately, then coalesce token updates.
+    if (chats.find(chat => chat.id === activeId)?.messages.at(-1)?.raw === "") save();
+    const timer = setTimeout(save, 500);
+    window.addEventListener("pagehide", save);
+    return () => { clearTimeout(timer); window.removeEventListener("pagehide", save); };
+  }, [chats, loaded, storage, busy, activeId]);
 
   function updateMessage(chatId: string, id: string, changes: Partial<Message>) {
     setChats(current => current.map(chat => chat.id === chatId ? { ...chat, messages: chat.messages.map(message => message.id === id ? { ...message, ...changes } : message) } : chat));
@@ -79,6 +95,9 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
   async function send(text: string, retry = false) {
     if (abort.current || !active || !text.trim()) return;
     if (connection.state === "locked") { setNotice("Enter the access code to start chatting."); return; }
+    checkId.current++;
+    setConnection(prev => prev.state === "checking" ? { state: "offline", message: "Reconnect to check availability." } : prev);
+    setReplayId(""); setTokens(null);
     const chatId = active.id;
     const controller = new AbortController(); abort.current = controller; setBusy(true); setNotice("");
     const at = new Date().toISOString();
@@ -89,78 +108,35 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
     const user: Message = { id: crypto.randomUUID(), role: "user", raw: text.trim(), at, state: "complete" };
     const assistant: Message = { id: replyId, role: "assistant", raw: "", at, state: "streaming" };
     setChats(current => current.map(chat => chat.id === chatId ? { ...chat, title: chat.messages.length ? chat.title : text.trim().slice(0, 65), updatedAt: at, messages: [...previous, user, assistant] } : chat));
-    // Failed replies have no answer to send, but the student's next question
-    // can still refer to an unanswered question. Keep adjacent user turns together.
-    const messages: { role: "user" | "assistant"; content: string }[] = [];
-    let pending: string[] = [];
-    const userContent = () => pending.join("\n\n").slice(-12_000);
-    for (let i = 0; i < previous.length - 1; i += 2) {
-      const question = previous[i], answer = previous[i + 1];
-      if (question.role !== "user") continue;
-      if (pending.at(-1) !== question.raw) pending.push(question.raw);
-      if (answer.role === "assistant" && answer.state === "complete" && answer.raw.trim()) {
-        messages.push({ role: "user", content: userContent() }, { role: "assistant", content: answer.raw });
-        pending = [];
-      }
-    }
-    if (pending.at(-1) !== user.raw) pending.push(user.raw);
-    messages.push({ role: "user", content: userContent() });
-    let raw = "", reasoning = "", content = "", finished = false;
-    let streamError: string | null = null;
-    let completionTokens = 0, inputTokens = 0;
-    const started = performance.now(); let first: number | null = null;
+    const history = conversation(previous, user.raw);
+    let raw = "";
+    const started = performance.now();
     try {
-      const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: messages.slice(-31), mode: codespace ? "codespace" : "chat", approach }), signal: controller.signal });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        requestVisitorCheck(body);
-        if (response.status === 401) setConnection({ state: "locked", message: "Enter the demo access code." });
-        throw new Error(body.error || "The model could not respond. Try reconnecting.");
-      }
-      if (!response.body) throw new Error("The browser could not open the response stream.");
-      const parser = new SSEParser(event => {
-        if (event.data === "[DONE]") { finished = true; return; }
-        const body = JSON.parse(event.data);
-        if (event.event === "error" || body.error) { streamError = typeof body.error === "string" ? body.error : "The model returned an error."; return; }
-        if (event.event === "meta") {
-          inputTokens = body.inputTokens; setTokens(inputTokens);
-          if (body.trimmed) setNotice("Earlier turns were left out of this request to fit the model's context.");
-          return;
-        }
-        if (body.usage?.completion_tokens) completionTokens = body.usage.completion_tokens;
-        for (const choice of body.choices || []) {
-          const delta = choice.delta || {};
-          content += delta.content || "";
-          reasoning += delta.reasoning_content || delta.reasoning || "";
-          if (choice.finish_reason === "length") setNotice("The reply reached its length limit. Ask the mentor to continue if needed.");
-          if (choice.finish_reason) finished = true;
-        }
-        raw = (reasoning ? `<think>${reasoning}</think>` : "") + content;
-        if (raw) {
-          if (first === null) first = (performance.now() - started) / 1000;
-          updateMessage(chatId, replyId, { raw });
-        }
+      const result = await requestReply({ messages: history.messages, mode: codespace ? "codespace" : "chat", approach, workspace: [] }, controller.signal, text => {
+        raw = text;
+        updateMessage(chatId, replyId, { raw: text });
       });
-      const reader = response.body.getReader(); const decoder = new TextDecoder();
-      try {
-        while (true) { const part = await reader.read(); if (part.done) break; parser.push(decoder.decode(part.value, { stream: true })); }
-        parser.push(decoder.decode()); parser.finish();
-      } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
-      if (streamError) throw new Error(streamError);
-      if (!finished) throw new Error("The connection ended before the reply finished. You can retry this message.");
-      if (!raw.trim()) throw new Error("The model returned an empty answer. Try again with a shorter message.");
-      updateMessage(chatId, replyId, { raw, state: "complete" });
-      setTokens(inputTokens + completionTokens);
-      setConnection(previous => ({ ...previous, state: "ready", message: `First text ${first?.toFixed(2) || "—"}s · Reply ${((performance.now() - started)/1000).toFixed(2)}s` }));
+      if (result.limited) setNotice("Reply limit reached. Ask the mentor to continue.");
+      else if (history.trimmed || result.trimmed) setNotice("Older turns were omitted to fit the model's context.");
+      updateMessage(chatId, replyId, { raw: result.raw, state: "complete" });
+      setTokens(result.tokens);
+      setConnection({ state: "ready", message: "Last reply in " + ((performance.now()-started)/1000).toFixed(1) + "s" });
     } catch (error) {
       if (controller.signal.aborted) updateMessage(chatId, replyId, { raw, state: "stopped" });
-      else { const message = error instanceof Error ? error.message : "The request failed."; updateMessage(chatId, replyId, { raw, state: "error", error: message }); }
+      else {
+        const message = error instanceof Error ? error.message : "The request failed.";
+        updateMessage(chatId, replyId, { raw, state: "error", error: message });
+        if (error instanceof InferenceError && error.status === 401) setConnection({ state: "locked", message });
+        else if (!(error instanceof InferenceError) || error.status >= 500) setConnection({ state: "offline", message });
+        else setConnection(prev => prev.state === "checking" ? { state: "offline", message } : prev);
+      }
     } finally { if (abort.current === controller) abort.current = null; setBusy(false); }
   }
 
   function newChat() {
     if (abort.current) return;
     if (active && !active.messages.length) return;
+    setReplayId(""); setPane("chat");
     const chat = createChat(); setChats(current => [chat, ...current].slice(0, 30)); setActiveId(chat.id); setTokens(null); setNotice("");
   }
   async function exportChat() {
@@ -180,12 +156,17 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
   }
 
   const latest = active?.messages.at(-1);
-  const answer = codespace && latest?.role === "assistant" && (latest.state === "complete" || latest.state === "streaming") ? splitApproach(latest.raw).answer : "";
-  const prompt = active?.messages.at(-2)?.raw;
-  const traces = useMemo(() => replaysFromAnswer(answer, prompt), [answer, prompt]);
+  const examples = useMemo(() => codespace ? (active?.messages || []).flatMap((message, i, all) =>
+    message.role === "assistant" && message.state === "complete" && pythonExamples(splitApproach(message.raw).answer).length > 0
+      ? [{ id: message.id, prompt: all[i-1]?.raw || "", raw: message.raw, turn: (i+1)/2 }] : []).reverse() : [], [codespace, active?.messages]);
+  const example = examples.find(item => item.id === (replayId || latest?.id));
+  const traces = useMemo(() => example ? replaysFromAnswer(splitApproach(example.raw).answer, example.prompt) : [], [example?.raw, example?.prompt]);
+  useEffect(() => { if (replayPanel.current) replayPanel.current.scrollTop = 0; }, [example?.id]);
   const replayHint = latest?.state === "error" ? "The reply failed. Retry the message to generate code for this replay."
-    : busy ? "Waiting for a complete Python example..."
-    : latest ? "This reply has no supported replay. Ask for a short Python loop with a small list and an example call."
+    : busy ? "Waiting for the Python example to finish…"
+    : example ? "This code is outside the replay player’s Python subset. Try a short function with up to 16 integers, a list-based tree or a simple loop."
+    : examples.length ? "Choose a previous code example above to replay it."
+    : latest ? "Ask for Python code with a small list and an example call."
     : "Ask the mentor for an algorithm. Its example run will appear here.";
   if (!loaded) return <main className="loading-screen" role="status">Opening AI Mentor…</main>;
   return <main className="mentor-app">
@@ -195,7 +176,7 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
         <button type="button" aria-pressed={pane === "chat"} onClick={() => setPane("chat")}>Chat &amp; code</button>
         <button type="button" aria-pressed={pane === "replay"} onClick={() => setPane("replay")}>Replay{traces.length > 0 && <span className="replay-ready">Ready</span>}</button>
       </div>}
-      <div data-pane={pane} className={codespace ? "codespace-screen" : "chat-screen"}><AIChat className={codespace ? "codespace-chat" : undefined} codespace={codespace}
+      <div data-pane={pane} className={codespace ? "codespace-screen" : "chat-screen"}><AIChat insertDraft={insertDraft} className={codespace ? "codespace-chat" : undefined} codespace={codespace}
         headerActions={<ScreenActions codespace={codespace} />}
         sidebarNavigation={<SidebarNavigation codespace={codespace} />}
         composerTools={<button type="button" role="switch" aria-checked={approach} aria-label="Thinking" title="Include a short approach summary" className="thinking-switch" disabled={busy} onClick={() => setApproach(value => !value)}><Brain size={15} /><span>Thinking</span><span className="switch-track" aria-hidden="true"><span /></span></button>}
@@ -205,26 +186,37 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
         data={{ conversations: chats.filter(chat => chat.messages.length).map(({ id, title, updatedAt, pinned }) => ({ id, title, updatedAt, pinned })), activeId,
           title: active?.title || "AI Mentor", model: "AI Mentor",
           user: { name: "You" }, starters: codespace ? algorithmStarters : starters, context: { limit: 2048, segments: tokens === null ? [] : [{ id: "last", label: "Last request", tokens, color: "var(--brand)" }] },
-          messages: (active?.messages || []).map(message => ({ id: message.id, role: message.role, at: message.at, streaming: message.state === "streaming", content: message.role === "user" ? <div className="user-message">{message.raw}</div> : <>
+          messages: (active?.messages || []).map((message, index) => ({ id: message.id, role: message.role, at: message.at, streaming: message.state === "streaming", content: message.role === "user" ? <div className="user-message">{message.raw}</div> : <>
             <Answer raw={message.raw} streaming={message.state === "streaming"} />
-            {message.state === "stopped" && <p className="stopped-message">Response stopped.{!message.raw && " Send another message to try again."}</p>}
+            {message.state === "stopped" && <p className="stopped-message">Response stopped.</p>}
             {message.error && <div className="reply-error" role="alert"><WarningCircle size={17} /><span>{message.error}</span></div>}
             {(message.state === "error" || message.state === "stopped") && message.id === active?.messages.at(-1)?.id && <button className="text-button" disabled={busy} onClick={() => void send(active.messages.at(-2)?.raw || "", true)}>Retry message</button>}
+            {(message.state === "error" || message.state === "stopped") &&
+              <button className="text-button reuse-question" disabled={busy} onClick={() => insertDraft.current?.(active?.messages[index-1]?.raw || "")}>Add question to draft</button>}
             {message.state === "complete" && <button className="copy-answer" aria-label="Copy answer" onClick={async () => { try { await navigator.clipboard.writeText(splitApproach(message.raw).answer); setNotice("Answer copied."); } catch { setNotice("The browser could not copy the answer. Select and copy the text instead."); } }}><Copy size={14} />Copy</button>}
           </> })),
         }}
         labels={{ newChat: codespace ? "Codespace" : "AI Mentor", startersHeading: "Start with a question", placeholder: codespace ? "Describe an algorithm or paste your code…" : "Ask about your subjects or paste your code…", replyPlaceholder: "Ask a follow-up…", share: "Export chat", composer: { followUp: "Write your next message…", working: "Responding…", shortcuts: "", message: "Message AI Mentor" } }}
-        onSend={text => void send(text)} onStop={() => abort.current?.abort()} onNewChat={newChat}
+        onSend={text => {
+          if (text.length > 12000) { setNotice("Keep your message at 12,000 characters or fewer. Your draft is still here."); return false; }
+          if (abort.current) return false;
+          void send(text);
+        }} onStop={() => abort.current?.abort()} onNewChat={newChat}
         onShare={() => void exportChat()}
-        onSelectConversation={chat => { if (!busy) { setActiveId(chat.id); setTokens(null); setNotice(""); } }}
+        onSelectConversation={chat => { if (!busy) { setReplayId(""); setPane("chat"); setActiveId(chat.id); setTokens(null); setNotice(""); } }}
         conversationActions={{
           onRename: (chat, title) => setChats(current => current.map(item => item.id === chat.id ? { ...item, title: title.slice(0, 200) } : item)),
           onPin: (chat, pinned) => setChats(current => current.map(item => item.id === chat.id ? { ...item, pinned } : item)),
-          onDelete: chat => { if (busy) return; setChats(current => current.filter(item => item.id !== chat.id)); if (activeId === chat.id) { const next = createChat(); setChats(current => [next, ...current]); setActiveId(next.id); } },
+          onDelete: chat => { if (busy) return; setChats(current => current.filter(item => item.id !== chat.id)); if (activeId === chat.id) { const next = createChat(); setChats(current => [next, ...current]); setActiveId(next.id); setTokens(null); setNotice(""); setReplayId(""); } },
         }}
-      />{codespace && <aside className="codespace-visual" aria-label="Algorithm replay">
-        <header><h2>Algorithm replay</h2></header>
-        {traces.length ? traces.map((trace,index) => <TracePlayer key={latest?.id + ":" + index} trace={trace} />) : <div className="replay-empty" role="status"><Code size={28} aria-hidden="true" /><h3>No replay yet</h3><p>{replayHint}</p></div>}
+      />{codespace && <aside ref={replayPanel} className="codespace-visual" aria-label="Algorithm replay">
+        <header><h2>Algorithm replay</h2>
+          {examples.length > 0 && <select aria-label="Replay source" value={example?.id || ""} onChange={event => setReplayId(event.target.value)}>
+            {!examples.some(item => item.id === latest?.id) && <option value="">Latest reply</option>}
+            {examples.map(item => <option key={item.id} value={item.id}>{item.turn} · {item.prompt.slice(0, 70)}</option>)}
+          </select>}
+        </header>
+        {traces.length ? traces.map((trace,index) => <TracePlayer key={example?.id + ":" + index} trace={trace} />) : <div className="replay-empty" role="status"><Code size={28} aria-hidden="true" /><h3>No replay yet</h3><p>{replayHint}</p></div>}
       </aside>}</div>
     </>}
   </main>;
