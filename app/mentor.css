@@ -216,3 +216,23 @@ button:disabled { cursor:default; }
 .reuse-question { margin-inline-start: 12px; }
 .workspace-editor details:not([open]) { margin-inline-start: 0; }
 .trace-seek input:focus-visible { outline-offset: 0; border-radius: 6px; }
+
+/* Keep the previous theme opaque beneath the growing circle. */
+html[data-theme-reveal] * { transition-duration: 0s !important; }
+html[data-theme-reveal]::view-transition-group(root),
+html[data-theme-reveal]::view-transition-old(root),
+html[data-theme-reveal]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-theme-reveal]::view-transition-old(root) { z-index: 1; }
+html[data-theme-reveal]::view-transition-new(root) { z-index: 2; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme-reveal]::view-transition-new(root) {
+    animation: theme-reveal 560ms cubic-bezier(.4, 0, .18, 1) both;
+  }
+}
+@keyframes theme-reveal {
+  from { clip-path: circle(0px at var(--reveal-x) var(--reveal-y)); }
+  to { clip-path: circle(var(--reveal-radius) at var(--reveal-x) var(--reveal-y)); }
+}

@@ -42,11 +42,18 @@ with sync_playwright() as p:
     page.goto(BASE);page.get_by_text("What are you working on?",exact=True).wait_for()
     assert page.locator('html').evaluate("node=>node.classList.contains('dark')"),"Dark must be the default"
     page.screenshot(path=str(OUT/"chat-desktop.png"))
-    page.get_by_role("button",name="Switch to light mode",exact=True).click()
+    def change_theme(target, keyboard=False):
+        button=page.get_by_role("button",name=f"Switch to {target} mode",exact=True)
+        button.wait_for()
+        if keyboard: button.press("Enter")
+        else: button.click()
+        page.get_by_role("button",name="Switch to "+("dark" if target=="light" else "light")+" mode",exact=True).wait_for()
+        page.wait_for_function("!document.documentElement.hasAttribute('data-theme-reveal')")
+    change_theme("light")
     assert not page.locator('html').evaluate("node=>node.classList.contains('dark')")
     page.reload();page.get_by_role("button",name="Switch to dark mode",exact=True).wait_for()
     page.screenshot(path=str(OUT/"chat-desktop-light.png"))
-    page.get_by_role("button",name="Switch to dark mode",exact=True).click()
+    change_theme("dark", keyboard=True)
     thinking=page.get_by_role("switch",name="Thinking",exact=True)
     assert thinking.locator('xpath=ancestor::section[1]').locator('textarea').count()==1,"Thinking must live inside the composer"
     thinking.click()
@@ -160,6 +167,44 @@ with sync_playwright() as p:
         assert box.is_visible() and not panel.is_visible()
     page.goto(BASE)
     page.get_by_text("A loop repeats a block of code.",exact=True).wait_for()
+    for path in ("", "/agent", "/codespace"):
+        page.goto(BASE+path)
+        for width,height,target in [(390,844,"light"),(1440,950,"dark")]:
+            page.set_viewport_size({"width":width,"height":height})
+            page.wait_for_timeout(400)
+            button=page.get_by_role("button",name=f"Switch to {target} mode",exact=True)
+            button.wait_for()
+            page.evaluate("""() => {
+                window.revealCheck = new Promise(resolve => {
+                  function capture() {
+                    const animation = document.getAnimations().find(a => a.animationName === 'theme-reveal');
+                    if (!animation) return requestAnimationFrame(capture);
+                    animation.pause();
+                    animation.currentTime = 195;
+                    window.testReveal = animation;
+                    const rect = document.querySelector('button[aria-label^="Switch to "][aria-label$=" mode"]').getBoundingClientRect();
+                    const x = rect.left + rect.width/2, y = rect.top + rect.height/2;
+                    const end = animation.effect.getKeyframes().at(-1).clipPath;
+                    const [radius, cx, cy] = end.match(/[0-9.]+(?=px)/g).map(Number);
+                    resolve(Math.abs(x-cx)<1 && Math.abs(y-cy)<1 &&
+                      radius >= Math.hypot(Math.max(x,innerWidth-x), Math.max(y,innerHeight-y)));
+                  }
+                  requestAnimationFrame(capture);
+                });
+            }""")
+            button.click(position={"x":5,"y":8})
+            page.wait_for_function("!!window.testReveal", timeout=4000)
+            assert page.evaluate("window.revealCheck"), "Reveal must start at the icon and reach all corners"
+            page.screenshot(path=str(OUT/f"theme-{path[1:] or 'chat'}-{target}.png"))
+            page.evaluate("window.testReveal.finish(); window.testReveal = null")
+            page.wait_for_function("!document.documentElement.hasAttribute('data-theme-reveal')")
+    page.emulate_media(reduced_motion="reduce")
+    change_theme("light")
+    assert not page.evaluate("document.getAnimations().some(a=>a.animationName==='theme-reveal')")
+    page.emulate_media(reduced_motion="no-preference")
+    page.evaluate("document.startViewTransition = undefined")
+    change_theme("dark")
+    print("Passed: radial theme origin, full viewport coverage, keyboard, reduced motion and fallback.")
     assert not errors,errors
     print("Passed: default dark, saved light/dark toggle, embedded Thinking switch, AI Mentor labels, official avatar, desktop/tablet/mobile chat, history, real sandbox JavaScript, agent proposals/apply/preview.")
     print("Passed: retry recovery, selected file Ask/Plan, pending Act draft protection, binary search, merge sort, traversal playback and previous replay selection.")

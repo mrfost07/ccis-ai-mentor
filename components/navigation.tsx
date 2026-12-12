@@ -20,6 +20,6 @@ export function ScreenActions({ workspace = false, codespace = false, unsaved = 
   const label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
   return <div className="screen-actions"><Link onNavigate={leave} className="codespace-link" href={codespace ? "/" : "/codespace"}>{codespace ? "Chat" : "Codespace"}</Link>
     <Tooltip content={workspace ? "Back to chat" : "Coding agent"} side="bottom" align="end"><Link onNavigate={leave} href={workspace ? "/" : "/agent"} aria-label={workspace ? "Chat" : "Coding agent"} className={`route-shortcut ${workspace ? "" : "mobile-shortcut"}`}>{workspace ? <ChatCircle size={18} /> : <Code size={18} />}</Link></Tooltip>
-    <Tooltip content={label} side="bottom" align="end"><IconButton icon={theme === "dark" ? Sun : Moon} label={label} onClick={toggle} /></Tooltip>
+    <Tooltip content={label} side="bottom" align="end"><IconButton icon={theme === "dark" ? Sun : Moon} label={label} onClick={event => toggle(event.currentTarget)} /></Tooltip>
   </div>;
 }
