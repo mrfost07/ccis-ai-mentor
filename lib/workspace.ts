@@ -3,10 +3,25 @@ import { workspaceFileSchema } from "./chat";
 export type WorkspaceFile = z.infer<typeof workspaceFileSchema>;
 export const workspaceSchema = z.array(workspaceFileSchema).max(4).refine(files => new Set(files.map(file => file.path)).size === files.length);
 
+// Migrate the exact, unedited pair that older builds saved on first visit.
+const legacyStarter: WorkspaceFile[] = [
+  { path: "index.html", content: "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>My workspace</title></head>\n<body>\n  <h1>Hello, CodeHub.</h1>\n  <p>Edit this HTML or ask the coding agent for a small change.</p>\n</body>\n</html>" },
+  { path: "main.js", content: "// Run JavaScript to see real console output.\nconsole.log('Hello from the browser workspace!');" },
+];
+
+export function restoreFiles(value: string | null): WorkspaceFile[] {
+  const parsed = workspaceSchema.safeParse(JSON.parse(value || "[]"));
+  if (!parsed.success) return [];
+  const files = parsed.data;
+  if (files.length === legacyStarter.length && files.every((file, i) =>
+    file.path === legacyStarter[i].path && file.content === legacyStarter[i].content)) return [];
+  return files;
+}
+
 export function previewDocument(files: WorkspaceFile[], selected = "") {
   const html = files.filter(file => file.path.endsWith(".html"));
   const source = (html.find(file => file.path === selected) || html[0])?.content;
-  if (!source) return "<!doctype html><html><body style='font:14px system-ui;color:#606774;padding:24px'>Add or apply an HTML file to preview it here.</body></html>";
+  if (!source?.trim()) return "";
   const doc = new DOMParser().parseFromString(source, "text/html");
   doc.querySelectorAll("script,iframe,object,embed,form,base,meta,link").forEach(node => node.remove());
   doc.querySelectorAll("*").forEach(node => {

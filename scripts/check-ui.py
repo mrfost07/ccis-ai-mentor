@@ -86,13 +86,17 @@ with sync_playwright() as p:
     page.get_by_role("dialog",name="Chat history",exact=True).wait_for()
     page.keyboard.press("Escape")
     page.get_by_label("Coding agent",exact=True).click()
+    page.get_by_role("radio",name="Preview",exact=True).click()
+    page.get_by_text("No preview yet",exact=True).wait_for()
+    assert not page.locator("iframe.workspace-preview").count()
     page.get_by_role("radio",name="Console",exact=True).click()
-    page.get_by_role("button",name="Run JavaScript",exact=True).wait_for()
+    page.get_by_text("No output yet",exact=True).wait_for()
+    assert page.get_by_role("button",name="Run JavaScript",exact=True).count()==0
+    page.locator(".workspace-files input[type=file]").set_input_files({
+        "name":"test.js","mimeType":"text/javascript","buffer":b"console.log(11 * 7)"
+    })
     page.get_by_role("button",name="Run JavaScript",exact=True).click()
-    # The narrow screen has an explicit pane switch; changing the controlled
-    # desktop tab alone does not alter the mobile pane, so choose Console.
-    page.get_by_role("radio",name="Console",exact=True).click()
-    page.get_by_text("Hello from the browser workspace!",exact=True).wait_for()
+    page.get_by_text("77",exact=True).wait_for()
     page.screenshot(path=str(OUT/"agent-console-mobile.png"))
     page.get_by_role("radio",name="Chat",exact=True).click()
     composer=page.get_by_role("textbox",name="Message",exact=True)

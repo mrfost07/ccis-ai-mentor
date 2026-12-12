@@ -60,7 +60,7 @@ export type CodingAgentData = {
   /** Live status line at the end of the thread while the agent works. */
   activity?: AgentStatusData;
   files: FileChange[];
-  terminal: TerminalRun;
+  terminal: TerminalRun | null;
   checkpoints: Checkpoint[];
   /** What the preview tab renders, with the address it shows. */
   preview: { url: string; content: React.ReactNode };
@@ -261,8 +261,8 @@ export function CodingAgent({
                 label={labels.show}
                 size="sm"
                 value={pane}
-                onValueChange={setPane}
-                className="w-full [&>*]:flex-1"
+                onValueChange={value => { setPane(value); if (value !== "chat") setTab(value); }}
+                className="agent-pane-tabs w-full [&>*]:flex-1"
                 options={[
                   { value: "chat", label: labels.panes.chat },
                   {
@@ -455,7 +455,7 @@ function WorkPanel({
         applying={applying}
       />
     ) : current === "terminal" ? (
-      <TerminalTab run={data.terminal} />
+      data.terminal ? <TerminalTab run={data.terminal} /> : <div className="workspace-empty"><Code size={28} /><h3>No output yet</h3><p>Save or import a .js file, then choose Run JavaScript.</p></div>
     ) : (
       <PreviewTab preview={data.preview} />
     );
@@ -463,7 +463,7 @@ function WorkPanel({
   return (
     <section
       aria-label={labels.work}
-      className="flex h-full flex-col overflow-hidden rounded-[1.375rem] bg-surface p-1.5"
+      className="workspace-panel flex h-full min-w-0 flex-col overflow-hidden rounded-[1.375rem] bg-surface p-1.5"
     >
       {onTabChange ? (
         <Tabs
@@ -492,15 +492,9 @@ function WorkPanel({
         </Tabs>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2 ps-1.5 pe-1 pt-1 pb-2">
-            <Tag className="gap-1">
-              <GitBranch weight="bold" className="size-3" aria-hidden="true" />
-              <span dir="ltr" className="truncate">
-                {data.branch}
-              </span>
-            </Tag>
+          {data.checkpoints.length > 1 && <div className="flex items-center gap-2 ps-1.5 pe-1 pt-1 pb-2">
             <Checkpoints data={data.checkpoints} onRestore={onRestore} />
-          </div>
+          </div>}
           {workControls}
           <div className="min-h-0 flex-1">{body(tab)}</div>
         </>
@@ -517,7 +511,7 @@ function Checkpoints({
   onRestore?: (checkpoint: Checkpoint) => void;
 }) {
   const labels = useContext(LabelsContext);
-  if (data.length === 0) return null;
+  if (data.length < 2) return null;
   return (
     <CheckpointTimeline
       variant="compact"
@@ -575,7 +569,7 @@ function TerminalTab({ run }: { run: TerminalRun }) {
   }, []);
 
   return (
-    <div ref={box} className="h-full overflow-hidden">
+    <div ref={box} className="h-full overflow-auto">
       <TerminalOutput
         data={run}
         maxHeight={Math.max(height - 108, 120)}

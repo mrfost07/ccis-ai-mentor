@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { conversation, requestReply } from "../lib/inference-client";
 import { prepareMessages } from "../lib/server";
-import { importFiles } from "../lib/workspace";
+import { importFiles, restoreFiles } from "../lib/workspace";
 import { replaysFromAnswer } from "../lib/algorithm-trace";
 
 test("only finished turns reach the next prompt and the newest question stays intact", () => {
@@ -62,4 +62,17 @@ test("Python 3 merge sort playback follows the actual comparisons and returned v
   assert.deepEqual(trace.frames.at(-1)?.values, ["2","3","6","8"]);
   assert.ok(trace.frames.some(frame => frame.detail?.includes("6 < 2 → False")));
   assert.match(trace.frames.at(-1)?.detail || "", /returned/);
+});
+
+test("only untouched built-in files are cleared on upgrade", () => {
+  const starter = [
+  { path: "index.html", content: "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>My workspace</title></head>\n<body>\n  <h1>Hello, CodeHub.</h1>\n  <p>Edit this HTML or ask the coding agent for a small change.</p>\n</body>\n</html>" },
+  { path: "main.js", content: "// Run JavaScript to see real console output.\nconsole.log('Hello from the browser workspace!');" },
+];
+
+  assert.deepEqual(restoreFiles(null), []);
+  assert.deepEqual(restoreFiles(JSON.stringify(starter)), []);
+  starter[0].content += "My edits";
+  assert.deepEqual(restoreFiles(JSON.stringify(starter)), starter);
+  assert.deepEqual(restoreFiles(JSON.stringify(starter.slice(1))), starter.slice(1));
 });

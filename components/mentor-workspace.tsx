@@ -1,6 +1,6 @@
 "use client";
 import { requestVisitorCheck } from "@/lib/visitor-client";
-import { DownloadSimple, FloppyDisk, Play, UploadSimple } from "@phosphor-icons/react";
+import { Code, DownloadSimple, FloppyDisk, Play, UploadSimple } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CodingAgent, type WorkTab } from "./ui/coding-agent";
 import type { ComposerMessage } from "./ui/agent-composer";
@@ -11,33 +11,28 @@ import { Answer } from "./answer";
 import { ScreenActions } from "./navigation";
 import { decodeProposal, proposalSchema, workspaceFileSchema } from "@/lib/chat";
 import { conversation, InferenceError, requestReply } from "@/lib/inference-client";
-import { importFiles, mergeFiles, previewDocument, runJavaScript, workspaceSchema, type WorkspaceFile } from "@/lib/workspace";
+import { restoreFiles, importFiles, mergeFiles, previewDocument, runJavaScript, workspaceSchema, type WorkspaceFile } from "@/lib/workspace";
 
 type Turn = { id: string; role: "user" | "assistant"; raw: string; at: string; complete?: boolean; error?: string };
 type Snapshot = { id: string; label: string; at: string; files: WorkspaceFile[]; changes: { path: string; additions: number; deletions: number }[] };
-const initial: WorkspaceFile[] = [
-  { path: "index.html", content: "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>My workspace</title></head>\n<body>\n  <h1>Hello, CodeHub.</h1>\n  <p>Edit this HTML or ask the coding agent for a small change.</p>\n</body>\n</html>" },
-  { path: "main.js", content: "// Run JavaScript to see real console output.\nconsole.log('Hello from the browser workspace!');" },
-];
-
 export function MentorWorkspace() {
-  const [files, setFiles] = useState<WorkspaceFile[]>(initial);
-  const [selected, setSelected] = useState("index.html");
-  const [draft, setDraft] = useState(initial[0].content);
+  const [files, setFiles] = useState<WorkspaceFile[]>([]);
+  const [selected, setSelected] = useState("");
+  const [draft, setDraft] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pending, setPending] = useState<WorkspaceFile[]>([]);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<WorkTab>("changes");
-  const [notice, setNotice] = useState("Ask explains, Plan outlines, and Act drafts changes for you to review.");
+  const [notice, setNotice] = useState("");
   const [online, setOnline] = useState<boolean | null>(null);
   const [single, setSingle] = useState(false);
   const [importing, setImporting] = useState(false);
   const [warning, setWarning] = useState("");
   const [retry, setRetry] = useState<ComposerMessage | null>(null);
   const checkId = useRef(0);
-  const [terminal, setTerminal] = useState<TerminalRun>({ command: "Browser JavaScript", cwd: "local workspace", lines: [{ text: "Click Run JavaScript to execute saved .js files. No shell, filesystem, or package installation is available.", stream: "info" }], status: "success" });
+  const [terminal, setTerminal] = useState<TerminalRun | null>(null);
   const abort = useRef<AbortController | null>(null);
   const stopRun = useRef<(() => void) | null>(null);
   const upload = useRef<HTMLInputElement>(null);
@@ -45,7 +40,8 @@ export function MentorWorkspace() {
   const currentFile = files.find(file => file.path === selected);
   const preview = useMemo(() => loaded ? previewDocument(files, selected) : "", [files, loaded, selected]);
 
-  const dirty = draft !== currentFile?.content;
+  const dirty = !!currentFile && draft !== currentFile.content;
+  const hasJS = files.some(file => file.path.endsWith(".js") && file.content.trim());
   const checkConnection = useCallback(async () => {
     const id = ++checkId.current;
     setOnline(null);
@@ -65,9 +61,9 @@ export function MentorWorkspace() {
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty, pending.length]);
   useEffect(() => {
-    let restored = initial;
-    try { const parsed = workspaceSchema.safeParse(JSON.parse(localStorage.getItem("ccis-workspace-v1") || "null")); if (parsed.success && parsed.data.length) restored = parsed.data; } catch { /* Use the actual editable starter files. */ }
-    setFiles(restored); setSelected(restored[0].path); setDraft(restored[0].content);
+    let restored: WorkspaceFile[] = [];
+    try { restored = restoreFiles(localStorage.getItem("ccis-workspace-v1")); } catch { /* Private browsing can disable storage. */ }
+    setFiles(restored); setSelected(restored[0]?.path ?? ""); setDraft(restored[0]?.content ?? "");
     setSnapshots([{ id: crypto.randomUUID(), label: "Workspace opened", at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), files: restored, changes: [] }]);
     setLoaded(true);
     void checkConnection();
@@ -84,10 +80,12 @@ export function MentorWorkspace() {
     const changes = next.filter(file => files.find(before => before.path === file.path)?.content !== file.content).map(file => ({ path: file.path, additions: file.content.split("\n").length, deletions: files.find(before => before.path === file.path)?.content.split("\n").length || 0 }));
     for (const file of files) if (!next.some(item => item.path === file.path))
       changes.push({ path: file.path, additions: 0, deletions: file.content.split("\n").length });
+    stopRun.current?.(); setTerminal(null);
     setFiles(next); setPending([]);
     setSnapshots(current => [...current, { id: crypto.randomUUID(), label, at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), files: next, changes }].slice(-15));
     const selection = next.find(file => file.path === focus) || next[0];
-    if (selection) { setSelected(selection.path); setDraft(selection.content); }
+    setSelected(selection?.path ?? ""); setDraft(selection?.content ?? "");
+    if (!selection) setSingle(false);
   }
   const changes: FileChange[] = pending.map(file => {
     const before = files.find(item => item.path === file.path);
@@ -165,7 +163,7 @@ export function MentorWorkspace() {
     stopRun.current = runJavaScript(code, (text, error, done) => {
       failed ||= error;
 
-      setTerminal(current => ({ ...current, lines: [...current.lines, { text, stream: error ? "stderr" : "stdout" }], ...(done ? { status: failed ? "failed" : "success", exitCode: failed ? 1 : 0, durationMs: performance.now() - began } : {}) }));
+      setTerminal(current => current && ({ ...current, lines: [...current.lines, { text, stream: error ? "stderr" : "stdout" }], ...(done ? { status: failed ? "failed" : "success", exitCode: failed ? 1 : 0, durationMs: performance.now() - began } : {}) }));
     });
   }
   function download() {
@@ -176,10 +174,10 @@ export function MentorWorkspace() {
     content: turn.role === "user" ? <div className="user-message">{turn.raw}</div> : <><Answer raw={turn.raw} streaming={busy && turn.id === turns.at(-1)?.id} />{turn.error && <p className="reply-error" role="alert">{turn.error}</p>}{turn.error && retry && turn.id === turns.at(-1)?.id && <button className="text-button" disabled={busy} onClick={() => submit(retry, true)}>Retry request</button>}</> }));
 
 const workControls = <div className="work-controls">
-    <fieldset disabled={importing} className="workspace-files"><div className="workspace-toolbar"><button type="button" disabled={busy || online === null} onClick={checkConnection} title="Reconnect to model" aria-label="Reconnect to model"><span className={"connection-status " + (online ? "ready" : "offline")}><span className="status-dot" />{online === null ? "Connecting…" : online ? "Connected" : "Offline"}</span> ↻</button><div>
+    <fieldset disabled={importing} className="workspace-files" data-empty={!files.length}><div className="workspace-toolbar"><button type="button" disabled={busy || online === null} onClick={checkConnection} title="Reconnect to model" aria-label="Reconnect to model"><span className={"connection-status " + (online ? "ready" : "offline")}><span className="status-dot" />{online === null ? "Connecting…" : online ? "Connected" : "Offline"}</span> ↻</button><div>
       <button disabled={busy || dirty || !!pending.length} onClick={() => upload.current?.click()}><UploadSimple size={15} />Import files</button>
-      <button disabled={dirty} onClick={download}><DownloadSimple size={15} />Download</button>
-      <button onClick={run}><Play size={15} />Run JavaScript</button>
+      {!!files.length && <><button disabled={dirty} onClick={download}><DownloadSimple size={15} />Download</button>
+      <button disabled={!hasJS || dirty} onClick={run}><Play size={15} />Run JavaScript</button></>}
     </div><input ref={upload} type="file" multiple hidden accept=".html,.css,.js,.json,.md,.txt,.py,.ts,.tsx,.jsx" onChange={async event => {
       const picked = [...(event.target.files || [])]; event.target.value = "";
       if (!picked.length) return;
@@ -190,9 +188,9 @@ const workControls = <div className="work-controls">
       } catch { setNotice("Import failed. Use up to four supported files, each under 12,000 characters, or a downloaded ccis-workspace.json."); }
       finally { setImporting(false); }
     }} /></div>
-    <div className="workspace-editor"><label htmlFor="workspace-file">File</label><select id="workspace-file" disabled={busy} value={selected} onChange={event => { if (draft !== currentFile?.content) { setNotice("Save the current file before switching files."); return; } const file = files.find(item => item.path === event.target.value)!; setSelected(file.path); setDraft(file.content); }}>{files.map(file => <option key={file.path}>{file.path}</option>)}</select>
+    <div className="workspace-editor">{currentFile && <><label htmlFor="workspace-file">File</label><select id="workspace-file" disabled={busy} value={selected} onChange={event => { if (draft !== currentFile?.content) { setNotice("Save the current file before switching files."); return; } const file = files.find(item => item.path === event.target.value)!; setSelected(file.path); setDraft(file.content); }}>{files.map(file => <option key={file.path}>{file.path}</option>)}</select>
       <button disabled={busy || draft === currentFile?.content} onClick={() => { if (draft.length > 12_000) { setNotice("Keep each file under 12,000 characters."); return; } checkpoint(files.map(file => file.path === selected ? { ...file, content: draft } : file), `Saved ${selected}`); setNotice("File saved in the browser workspace."); }}><FloppyDisk size={15} />Save file</button>
-      {dirty && <button disabled={busy} onClick={() => { setDraft(currentFile?.content || ""); setWarning(""); }}>Undo edits</button>}
+      {dirty && <button disabled={busy} onClick={() => { setDraft(currentFile?.content || ""); setWarning(""); }}>Undo edits</button>}</>}
       <button disabled={busy || dirty || !!pending.length || files.length >= 4} onClick={() => {
         const path = window.prompt("New file name, including extension")?.trim();
         if (!path) return;
@@ -200,31 +198,38 @@ const workControls = <div className="work-controls">
         if (!workspaceFileSchema.safeParse({ path, content: "" }).success || !next.success) { setNotice("Use a unique file name with a supported extension, such as style.css."); return; }
         checkpoint(next.data, "Created " + path, path); setNotice("File created. Open Edit file to add content.");
       }}>New file</button>
-      <button disabled={busy || dirty || !!pending.length || files.length <= 1} onClick={() => {
+      {currentFile && <><button disabled={busy || dirty || !!pending.length} onClick={() => {
         if (!window.confirm("Remove " + selected + " from this workspace?")) return;
         checkpoint(files.filter(file => file.path !== selected), "Removed " + selected); setNotice("File removed. Use checkpoints to restore it.");
       }}>Remove</button>
-      <details><summary>Edit file</summary><textarea aria-label={`Edit ${selected}`} spellCheck={false} disabled={busy || !!pending.length} value={draft} onChange={event => setDraft(event.target.value)} /></details>
+      <details><summary>Edit file</summary><textarea aria-label={`Edit ${selected}`} spellCheck={false} disabled={busy || !!pending.length} value={draft} onChange={event => setDraft(event.target.value)} /></details></>}
     </div>
-    <label className="workspace-scope"><input type="checkbox" checked={single} disabled={busy || !!pending.length} onChange={event => setSingle(event.target.checked)} />{single ? "Only " + selected + " · fresh request without chat history" : "Send selected file only"}</label>
-    </fieldset><p className="workspace-notice" role="status">{importing ? "Importing files…" : notice}</p>
+    {currentFile && <label className="workspace-scope"><input type="checkbox" checked={single} disabled={busy || !!pending.length} onChange={event => setSingle(event.target.checked)} />{single ? "Only " + selected + " · fresh request without chat history" : "Send selected file only"}</label>}
+    </fieldset>{(importing || notice) && <p className="workspace-notice" role="status">{importing ? "Importing files…" : notice}</p>}
   </div>;
 
   if (!loaded) return <main className="loading-screen">Opening workspace…</main>;
   return <main className="mentor-app workspace-app">
     {warning && <div className="chat-notice" role="alert">{warning}<button onClick={() => setWarning("")}>Dismiss</button></div>}
-    <div className="chat-screen"><CodingAgent headerActions={<ScreenActions workspace unsaved={dirty || pending.length > 0 || busy} />} workControls={workControls} chatIntro={compose => <div className="agent-intro"><span className="assistant-logo"><img src="/codehub-mark.png" width="22" height="19" alt="CodeHub" /></span><h3>Work with your code</h3><p>Start with the files in this workspace, or import your own.</p><div className="agent-starters">
+    <div className="chat-screen"><CodingAgent headerActions={<ScreenActions workspace unsaved={dirty || pending.length > 0 || busy} />} workControls={workControls} chatIntro={compose => <div className="agent-intro"><span className="assistant-logo"><img src="/codehub-mark.png" width="22" height="19" alt="CodeHub" /></span><h3>Work with your code</h3><p>{files.length ? "Ask about your files or describe a change." : "Describe what you want to build, or import files from your device."}</p><div className="agent-starters">
+        {!files.length ? <>
+          <button onClick={() => compose("act", "Create a small, accessible HTML page with a heading and a short introduction in index.html.")}>Create a page ↗</button>
+          <button onClick={() => compose("plan", "Help me plan a small programming project. Ask about my goals first.")}>Plan a project ↗</button>
+          <button disabled={busy || importing || !!pending.length} onClick={() => upload.current?.click()}>Import into workspace</button>
+        </> : <>
         <button onClick={() => compose("ask", "Walk me through the files in this workspace. Where does the page start?")}>Explain my files ↗</button>
         <button onClick={() => compose("plan", "Help me plan one improvement to the page. Break it into steps I can test.")}>Plan a change ↗</button>
-        <button onClick={() => compose("act", "Draft an accessibility improvement for the current page that I can review before applying.")}>Draft an improvement ↗</button>
+        <button onClick={() => compose("act", "Draft an accessibility improvement for the current page that I can review before applying.")}>Draft an improvement ↗</button></>}
       </div></div>} status={busy ? "streaming" : "idle"} tab={tab} onTabChange={setTab} onSend={message => submit(message)} onStop={() => abort.current?.abort()}
       onApply={apply} onDiscard={() => { setWarning(""); setPending([]); setNotice("Proposed changes discarded. Saved files are unchanged."); }}
-      onRestore={checkpointItem => { if (busy || dirty || pending.length || importing) { setNotice("Finish your request, save edits and resolve proposals before restoring."); return; } const index = snapshots.findIndex(item => item.id === checkpointItem.id); const snapshot = snapshots[index]; if (snapshot) { setFiles(snapshot.files); setSnapshots(current => current.slice(0, index + 1)); setPending([]); setSelected(snapshot.files[0].path); setDraft(snapshot.files[0].content); setNotice("Browser workspace restored."); } }}
+      onRestore={checkpointItem => { if (busy || dirty || pending.length || importing) { setNotice("Finish your request, save edits and resolve proposals before restoring."); return; } const index = snapshots.findIndex(item => item.id === checkpointItem.id); const snapshot = snapshots[index]; if (snapshot) { stopRun.current?.(); setTerminal(null); setFiles(snapshot.files); setSnapshots(current => current.slice(0, index + 1)); setPending([]); setSelected(snapshot.files[0]?.path ?? ""); setDraft(snapshot.files[0]?.content ?? ""); if (!snapshot.files.length) setSingle(false); setNotice("Browser workspace restored."); } }}
       labels={{ noChanges: "Act drafts small file changes here. Review them before applying.", askForChange: "Ask about your files, plan a change, or build something small…", panes: { chat: "Chat", changes: "Changes", terminal: "Console", preview: "Preview" }, composer: { working: "Drafting…", followUp: "Write your next request…", shortcuts: "" } }}
       data={{ title: "Coding agent", repo: "Browser workspace", branch: "local workspace", model: "AI Mentor", user: { name: "You" }, messages: thread,
         activity: busy ? { label: "Waiting for AI Mentor", startedAt: started.current, status: "working" } : undefined,
         files: changes, terminal, checkpoints: snapshots.map(snapshot => ({ id: snapshot.id, label: snapshot.label, at: snapshot.at, files: snapshot.changes })),
-        preview: { url: "Static HTML / CSS preview", content: <iframe title="Workspace preview" sandbox="" srcDoc={preview} className="workspace-preview" /> },
+        preview: { url: "Static HTML / CSS preview", content: preview
+          ? <iframe title="Workspace preview" sandbox="" srcDoc={preview} className="workspace-preview" />
+          : <div className="workspace-empty"><Code size={28} /><h3>No preview yet</h3><p>Save or import an HTML file, or apply an HTML change from the agent.</p></div> },
       }} /></div>
   </main>;
 }

@@ -236,3 +236,78 @@ html[data-theme-reveal]::view-transition-new(root) { z-index: 2; }
   from { clip-path: circle(0px at var(--reveal-x) var(--reveal-y)); }
   to { clip-path: circle(var(--reveal-radius) at var(--reveal-x) var(--reveal-y)); }
 }
+
+.workspace-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 20px 14px; min-height: 100%; text-align: center; color: var(--muted-foreground);
+}
+.workspace-empty h3 { font-weight: 550; color: var(--foreground); }
+.workspace-empty p, .local-replay p { max-width: 42ch; font-size: .85rem; line-height: 1.55; color: var(--muted-foreground); }
+.workspace-panel .workspace-preview { min-height: 0; display: block; }
+.workspace-panel .workspace-toolbar > div { min-width: 0; }
+.workspace-panel .workspace-editor details[open] { min-width: 0; }
+.workspace-panel .workspace-editor textarea { display: block; }
+.local-replay { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.local-replay label { font-size: .9rem; font-weight: 550; }
+.local-replay p { max-width: 58ch; }
+.local-replay textarea {
+  min-height: 110px; height: clamp(135px, 24dvh, 270px); resize: vertical;
+  width: 100%; border-radius: 12px; padding: 14px; font: 14px/1.6 var(--font-mono),monospace;
+  tab-size: 4; background: var(--surface); border: 1px solid var(--border);
+}
+.replay-input-toggle,.local-replay > button {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 8px 12px; font-size: .84rem; min-height: 40px; border-radius: 10px;
+}
+.replay-input-toggle { border: 1px solid var(--border); background: var(--surface); }
+.replay-input-toggle:hover { background: var(--surface-raised); }
+.local-replay > button { justify-self: start; background: var(--foreground); color: var(--background); }
+.local-replay > button:disabled { opacity: .5; }
+@media (max-width: 600px) {
+  .agent-pane-tabs [role="radio"] { min-width: 0; padding-inline: 3px; min-height: 36px; }
+  .agent-pane-tabs { min-height: 40px; }
+  .workspace-editor select, .workspace-editor textarea, .local-replay textarea { font-size: 16px; }
+  .workspace-editor button, .workspace-editor summary, .workspace-toolbar button { min-height: 36px; }
+  .workspace-editor summary { line-height: 36px; }
+  .workspace-toolbar > div { column-gap: 5px; }
+  .workspace-panel .workspace-toolbar, .workspace-panel .workspace-editor { gap: 4px; }
+  .workspace-editor select { max-width: 46%; }
+  .codespace-visual header { gap: 8px; }
+  .codespace-visual h2 { font-size: .94rem; }
+}
+@media (max-height: 540px) {
+  .codespace-switch { margin-block: 2px; }
+  .codespace-switch button { min-height: 32px; }
+  .agent-intro { padding-block: 14px; }
+  .workspace-app textarea[rows], .codespace-chat textarea[rows] { max-height: 18dvh; min-height: 38px; }
+  .workspace-panel .work-controls { max-height: 22dvh; }
+  .workspace-panel { overflow-y: auto; }
+  .workspace-panel > div:last-child { min-height: 154px; }
+}
+
+.workspace-files[data-empty="true"] { display: flex; flex-wrap: wrap; align-items: center; }
+.workspace-files[data-empty="true"] .workspace-toolbar { justify-content: flex-start; gap: 14px; }
+.workspace-files[data-empty="true"] .workspace-editor { padding-inline-start: 6px; }
+.agent-pane-tabs { display: grid; grid-template-columns: .85fr 1.2fr 1fr 1fr; }
+.agent-pane-tabs [role="radio"] { min-width: 0; padding-inline: 2px; white-space: nowrap; }
+@media (max-width: 359px) {
+  .agent-pane-tabs [role="radio"] { font-size: 12px; }
+  .workspace-files[data-empty="true"] .workspace-toolbar { gap: 6px; }
+}
+@media (max-height: 620px) {
+  .codespace-chat .mentor-welcome { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; margin-bottom: 12px; }
+  .codespace-chat .mentor-welcome h1 { font-size: 20px; }
+  .codespace-chat .mentor-welcome .brand-symbol { width: 32px; height: 32px; margin-bottom: 0; padding: 5px; border-radius: 10px; }
+  .codespace-chat .mentor-welcome p { margin: 6px 0; font-size: 13px; }
+  .workspace-empty { gap: 4px; padding-block: 6px; }
+}
+@media (max-height: 450px) {
+  .codespace-chat header { height: 42px; }
+  .codespace-chat .mentor-welcome p, .workspace-empty > svg { display: none; }
+  .codespace-chat .mentor-welcome { margin-top: -12px; }
+  .codespace-chat .composer-meta { min-height: 16px; }
+  .codespace-chat .composer-input textarea { min-height: 36px; padding-top: 6px; }
+  .trace-stage { min-height: 90px; padding-block: 8px; }
+  .trace-controls, .trace-player figcaption, .trace-readout { padding-block: 6px; }
+  .trace-readout { min-height: 3.4rem; }
+}

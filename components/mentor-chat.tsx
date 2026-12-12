@@ -45,6 +45,7 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
   const [unlocking, setUnlocking] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const checkId = useRef(0);
+  const [manual, setManual] = useState(false);
   const [replayId, setReplayId] = useState("");
   const insertDraft = useRef<((prompt: string) => void) | null>(null);
   const replayPanel = useRef<HTMLElement>(null);
@@ -97,7 +98,7 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
     if (connection.state === "locked") { setNotice("Enter the access code to start chatting."); return; }
     checkId.current++;
     setConnection(prev => prev.state === "checking" ? { state: "offline", message: "Reconnect to check availability." } : prev);
-    setReplayId(""); setTokens(null);
+    setManual(false); setReplayId(""); setTokens(null);
     const chatId = active.id;
     const controller = new AbortController(); abort.current = controller; setBusy(true); setNotice("");
     const at = new Date().toISOString();
@@ -135,8 +136,8 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
 
   function newChat() {
     if (abort.current) return;
-    if (active && !active.messages.length) return;
-    setReplayId(""); setPane("chat");
+    if (active && !active.messages.length) { setManual(false); setPane("chat"); return; }
+    setManual(false); setReplayId(""); setPane("chat");
     const chat = createChat(); setChats(current => [chat, ...current].slice(0, 30)); setActiveId(chat.id); setTokens(null); setNotice("");
   }
   async function exportChat() {
@@ -167,14 +168,14 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
     : example ? "This code is outside the replay player’s Python subset. Try a short function with up to 16 integers, a list-based tree or a simple loop."
     : examples.length ? "Choose a previous code example above to replay it."
     : latest ? "Ask for Python code with a small list and an example call."
-    : "Ask the mentor for an algorithm. Its example run will appear here.";
+    : "Ask the mentor for an algorithm or paste a Python example to replay it offline.";
   if (!loaded) return <main className="loading-screen" role="status">Opening AI Mentor…</main>;
   return <main className="mentor-app">
     {connection.state === "locked" ? <div className="access-screen"><Lock size={28} /><h1>AI Mentor demo</h1><p>Enter the access code shared by the demo owner.</p><form onSubmit={unlock}><label htmlFor="access-code">Access code</label><input id="access-code" type="password" autoComplete="current-password" value={code} onChange={event => setCode(event.target.value)} required /><button type="submit" disabled={unlocking}>{unlocking ? "Opening…" : "Open demo"}</button></form>{notice && <p role="alert">{notice}</p>}</div> : <>
       {notice && <div className="chat-notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification">Dismiss</button></div>}
       {codespace && <div className="codespace-switch" role="group" aria-label="Codespace view">
         <button type="button" aria-pressed={pane === "chat"} onClick={() => setPane("chat")}>Chat &amp; code</button>
-        <button type="button" aria-pressed={pane === "replay"} onClick={() => setPane("replay")}>Replay{traces.length > 0 && <span className="replay-ready">Ready</span>}</button>
+        <button type="button" aria-pressed={pane === "replay"} onClick={() => setPane("replay")}>Replay{!manual && traces.length > 0 && <span className="replay-ready">Ready</span>}</button>
       </div>}
       <div data-pane={pane} className={codespace ? "codespace-screen" : "chat-screen"}><AIChat insertDraft={insertDraft} className={codespace ? "codespace-chat" : undefined} codespace={codespace}
         headerActions={<ScreenActions codespace={codespace} />}
@@ -203,21 +204,45 @@ export function MentorChat({ codespace = false }: { codespace?: boolean }) {
           void send(text);
         }} onStop={() => abort.current?.abort()} onNewChat={newChat}
         onShare={() => void exportChat()}
-        onSelectConversation={chat => { if (!busy) { setReplayId(""); setPane("chat"); setActiveId(chat.id); setTokens(null); setNotice(""); } }}
+        onSelectConversation={chat => { if (!busy) { setManual(false); setReplayId(""); setPane("chat"); setActiveId(chat.id); setTokens(null); setNotice(""); } }}
         conversationActions={{
           onRename: (chat, title) => setChats(current => current.map(item => item.id === chat.id ? { ...item, title: title.slice(0, 200) } : item)),
           onPin: (chat, pinned) => setChats(current => current.map(item => item.id === chat.id ? { ...item, pinned } : item)),
-          onDelete: chat => { if (busy) return; setChats(current => current.filter(item => item.id !== chat.id)); if (activeId === chat.id) { const next = createChat(); setChats(current => [next, ...current]); setActiveId(next.id); setTokens(null); setNotice(""); setReplayId(""); } },
+          onDelete: chat => { if (busy) return; setChats(current => current.filter(item => item.id !== chat.id)); if (activeId === chat.id) { const next = createChat(); setChats(current => [next, ...current]); setActiveId(next.id); setTokens(null); setNotice(""); setManual(false); setReplayId(""); } },
         }}
       />{codespace && <aside ref={replayPanel} className="codespace-visual" aria-label="Algorithm replay">
         <header><h2>Algorithm replay</h2>
-          {examples.length > 0 && <select aria-label="Replay source" value={example?.id || ""} onChange={event => setReplayId(event.target.value)}>
+          <button type="button" className="replay-input-toggle" aria-expanded={manual} onClick={() => setManual(value => !value)}>{manual ? "Back to replies" : "Paste Python"}</button>
+          {!manual && examples.length > 0 && <select aria-label="Replay source" value={example?.id || ""} onChange={event => setReplayId(event.target.value)}>
             {!examples.some(item => item.id === latest?.id) && <option value="">Latest reply</option>}
             {examples.map(item => <option key={item.id} value={item.id}>{item.turn} · {item.prompt.slice(0, 70)}</option>)}
           </select>}
         </header>
-        {traces.length ? traces.map((trace,index) => <TracePlayer key={example?.id + ":" + index} trace={trace} />) : <div className="replay-empty" role="status"><Code size={28} aria-hidden="true" /><h3>No replay yet</h3><p>{replayHint}</p></div>}
+        {manual ? <LocalReplay key={activeId} /> : traces.length ? traces.map((trace,index) => <TracePlayer key={example?.id + ":" + index} trace={trace} />) : <div className="replay-empty" role="status"><Code size={28} aria-hidden="true" /><h3>No replay yet</h3><p>{replayHint}</p></div>}
       </aside>}</div>
     </>}
   </main>;
+}
+
+function LocalReplay() {
+  const [source, setSource] = useState("");
+  const [run, setRun] = useState<{ id: string; traces: ReturnType<typeof replaysFromAnswer> } | null>(null);
+  const player = useRef<HTMLDivElement>(null);
+  function trace() {
+    const code = source.trimEnd();
+    const fenced = code.trimStart().startsWith("```") ? code : "```python\n" + code + "\n```";
+    const traces = replaysFromAnswer(fenced);
+    setRun({ id: crypto.randomUUID(), traces });
+    if (traces.length) requestAnimationFrame(() => player.current?.scrollIntoView({ block: "nearest" }));
+  }
+  return <div className="local-replay">
+    <label htmlFor="local-python">Python code</label>
+    <p>Runs in your browser, even when the model is offline. Use small integer lists and include an example call.</p>
+    <textarea id="local-python" spellCheck={false} autoCapitalize="off" autoCorrect="off" value={source}
+      onChange={event => { setSource(event.target.value); setRun(null); }} />
+    <button type="button" onClick={trace} disabled={!source.trim() || source.length > 8000}>Build replay</button>
+    {source.length > 8000 && <p role="alert">Use 8,000 characters or fewer.</p>}
+    {run && !run.traces.length && <p role="alert">No steps to display. Try a loop that reads or changes a list of up to 16 integers. Imports and classes are unsupported.</p>}
+    {run && run.traces.length > 0 && <div ref={player}>{run.traces.map((item, index) => <TracePlayer key={run.id + index} trace={item} />)}</div>}
+  </div>;
 }
